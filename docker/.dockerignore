@@ -1,0 +1,14 @@
+# Don't send these to the Docker build context
+.venv/
+.git/
+.claude/
+docs/
+*.egg-info/
+__pycache__/
+*.pyc
+.pytest_cache/
+data/events.db
+data/media/
+logs/
+.DS_Store
+.env

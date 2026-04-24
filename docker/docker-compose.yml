@@ -1,0 +1,89 @@
+# Neighborhood Intelligence — Docker Compose
+#
+# Services:
+#   ni       : main application (stream ingestion + inference + digest + API)
+#   triton   : (commented out) optional Triton inference server for power users
+#
+# Usage:
+#   Development:  docker compose up
+#   Detached:     docker compose up -d
+#   Logs:         docker compose logs -f ni
+#   Shell:        docker compose exec ni bash
+#   Stop:         docker compose down
+
+services:
+  ni:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.dev
+    image: neighborhood-intelligence:dev
+
+    # Volume mounts: host directories → container paths
+    # This way users can edit configs without rebuilding the image,
+    # and data (events.db, thumbnails) persists across container restarts.
+    volumes:
+      - ../src:/app/src                 # live code reload during development
+      - ../configs:/app/configs         # camera URLs, settings (edit freely)
+      - ../data:/app/data               # events.db, thumbnails, test videos
+      - ../models:/app/models           # ONNX models, TensorRT engines
+      - ../scripts:/app/scripts         # scripts accessible inside container
+
+    # Environment variable overrides (alternative to editing YAML configs)
+    # Any NI_ prefixed env var overrides the corresponding config field.
+    environment:
+      - NI_LOGGING__LEVEL=INFO
+      # - NI_STREAM__TARGET_FPS=3       # slow down for debugging
+      # - NI_LOGGING__LEVEL=DEBUG       # verbose logging
+
+    # Port mapping: host:container
+    # 8080 → FastAPI dashboard (Phase 3)
+    ports:
+      - "8080:8080"
+
+    # GPU resource reservation — NVIDIA Container Runtime required.
+    # On machines WITHOUT NVIDIA runtime, this section is silently IGNORED
+    # and the container runs on CPU. No code changes needed.
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1                  # use 1 GPU (change to 'all' if multi-GPU)
+              capabilities: [gpu]
+
+    # Restart policy: restart on crash (not on manual docker compose stop)
+    restart: unless-stopped
+
+    # Health check: verify the app is running
+    # (Phase 3 will add a real HTTP health endpoint)
+    healthcheck:
+      test: ["CMD", "python", "-c", "import ni; print('ok')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # ─── Optional: Triton Inference Server ────────────────────────────────────
+  # Uncomment when you want multi-model serving with dynamic batching.
+  # Requires NVIDIA GPU and pre-built model repository in models/triton_repo/
+  #
+  # triton:
+  #   image: nvcr.io/nvidia/tritonserver:23.10-py3
+  #   command: tritonserver --model-repository=/models
+  #   volumes:
+  #     - ../models/triton_repo:/models
+  #   ports:
+  #     - "8000:8000"   # HTTP
+  #     - "8001:8001"   # gRPC
+  #     - "8002:8002"   # metrics
+  #   deploy:
+  #     resources:
+  #       reservations:
+  #         devices:
+  #           - driver: nvidia
+  #             count: 1
+  #             capabilities: [gpu]
+  #   healthcheck:
+  #     test: ["CMD", "curl", "-f", "http://localhost:8000/v2/health/ready"]
+  #     interval: 30s
+  #     timeout: 10s
+  #     retries: 5

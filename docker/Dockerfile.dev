@@ -1,0 +1,68 @@
+# Neighborhood Intelligence — Development Dockerfile
+#
+# Multi-stage build:
+#   Stage 1 (builder): installs Python deps with build tools available
+#   Stage 2 (runtime): only the compiled packages + app code (no build tools)
+#
+# GPU note: CUDA is NOT installed here. The NVIDIA Container Runtime mounts
+# CUDA libraries from the host driver at container startup. This keeps the
+# image lean and works with any CUDA driver version on the host.
+#
+# CPU fallback: if NVIDIA runtime is unavailable, container starts normally
+# on CPU — the GPU resource reservation in docker-compose.yml is ignored.
+
+# ─── Stage 1: builder ────────────────────────────────────────────────────────
+FROM python:3.10-slim AS builder
+
+WORKDIR /build
+
+# Install build dependencies (only needed at build time, not in final image)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    gcc \
+    g++ \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy only dependency specs first — Docker caches this layer if they don't change,
+# so code changes don't trigger a full pip install on every build.
+COPY pyproject.toml .
+
+# Install all dependencies into a prefix directory we'll copy to the runtime stage
+RUN pip install --no-cache-dir --prefix=/install ".[dev,inference]"
+
+
+# ─── Stage 2: runtime ────────────────────────────────────────────────────────
+FROM python:3.10-slim AS runtime
+
+WORKDIR /app
+
+# FFmpeg: needed for RTSP stream decoding. Install from apt — includes the
+# same codecs (H.264, H.265) as a standard build. On Jetson we'd use
+# nvidia-l4t-multimedia instead for hardware-accelerated decode.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy installed Python packages from builder (no build tools included)
+COPY --from=builder /install /usr/local
+
+# Copy application source
+COPY src/ src/
+COPY configs/ configs/
+COPY scripts/ scripts/
+COPY tests/ tests/
+
+# Install the package itself in editable-equivalent mode
+# (since we volume-mount src/ in development, changes are reflected immediately)
+RUN pip install --no-cache-dir -e "." --no-deps
+
+# Run as non-root user — principle of least privilege
+# If a vulnerability is exploited, attacker gets 'ni' not 'root'
+RUN useradd --create-home --shell /bin/bash ni
+USER ni
+
+# Directories that need to exist (data/media, logs) — created as ni user
+RUN mkdir -p /app/data/media /app/logs
+
+EXPOSE 8080
+
+CMD ["python", "-m", "ni"]
