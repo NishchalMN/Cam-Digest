@@ -25,15 +25,17 @@ import cv2
 
 from ni.config import AppConfig, CameraConfig, StreamConfig, load_config
 from ni.ingest import StreamManager
+from ni.logging_setup import setup_logging
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(name)s] %(levelname)s: %(message)s",
-)
 logger = logging.getLogger(__name__)
 
 
 def main():
+    # Initialize logging first — before any other module logs anything
+    from ni.config import load_config as _load_cfg
+    _base_cfg = _load_cfg()
+    setup_logging(_base_cfg.logging)
+
     parser = argparse.ArgumentParser(description="Test stream ingestion")
     parser.add_argument("--url", help="RTSP URL (overrides cameras.yaml)")
     parser.add_argument("--id", default="test_cam", help="Camera ID")
