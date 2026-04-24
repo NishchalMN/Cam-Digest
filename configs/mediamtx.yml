@@ -1,0 +1,14 @@
+# Minimal mediamtx v1.x config for local development RTSP relay
+# Allows any source to publish to any path without authentication
+# DO NOT use in production — no auth configured
+
+logLevel: warn
+
+# Disable unused servers to keep startup fast
+hls: false
+webrtc: false
+srt: false
+
+# Allow any RTSP publisher on any path
+pathDefaults:
+  source: publisher

@@ -28,6 +28,17 @@ demo:
 rtsp-server:
 	./scripts/test_rtsp_server.sh $(VIDEO)
 
+# Generate a synthetic test video (no camera needed)
+generate-test-video:
+	ffmpeg -f lavfi -i "testsrc2=size=1280x720:rate=30" -t 30 -c:v libx264 -preset fast -y \
+	  data/videos/test_pattern.mp4
+
+# Run end-to-end smoke test using a local video file (no RTSP server needed)
+# Usage: make smoke-test
+# Usage: make smoke-test VIDEO=data/videos/my_video.mp4
+smoke-test:
+	python scripts/smoke_test.py $(if $(VIDEO),--video $(VIDEO),)
+
 # ─── Docker targets ───────────────────────────────────────────────────────────
 
 # Build the Docker image

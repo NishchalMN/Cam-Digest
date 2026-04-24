@@ -119,10 +119,13 @@ class CameraStream:
             logger.error("ffprobe not found in PATH. Install FFmpeg.")
             return
 
-        cmd = [
-            ffprobe_path,
-            "-v", "quiet",
-            "-rtsp_transport", self.config.transport,
+        cmd = [ffprobe_path, "-v", "quiet"]
+
+        # -rtsp_transport is only valid for rtsp:// URLs; file paths reject it
+        if self.camera.url.lower().startswith("rtsp://"):
+            cmd += ["-rtsp_transport", self.config.transport]
+
+        cmd += [
             "-print_format", "json",
             "-show_streams",
             "-select_streams", "v:0",  # first video stream only
@@ -155,11 +158,11 @@ class CameraStream:
         if self.config.hwaccel:
             cmd += ["-hwaccel", "cuda"]
 
-        # Input: RTSP stream with TCP transport
-        cmd += [
-            "-rtsp_transport", self.config.transport,
-            "-i", self.camera.url,
-        ]
+        # -rtsp_transport is only valid for rtsp:// URLs; ignored for file paths
+        if self.camera.url.lower().startswith("rtsp://"):
+            cmd += ["-rtsp_transport", self.config.transport]
+
+        cmd += ["-i", self.camera.url]
 
         # Frame decimation + output as raw BGR pixels to stdout
         cmd += [
