@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.pyc
+*.egg-info/
+dist/
+build/
+
+# Data (generated, large)
+data/events.db
+data/media/
+data/videos/*.mp4
+
+# Models (large binaries)
+models/export/*.onnx
+models/tensorrt/*.engine
+
+# Logs
+logs/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+
+# Environment
+.env
+.venv/
+
+# Local reference docs (learning material, not part of the project)
+docs/
+
+# Claude Code session files
+.claude/

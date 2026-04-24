@@ -1,0 +1,33 @@
+# Neighborhood Intelligence — Default Configuration
+# Override per-camera settings in cameras.yaml
+
+stream:
+  # Target frames per second after decimation (camera may send 30fps, we decode only this many)
+  target_fps: 5
+  # RTSP transport protocol: "tcp" (reliable, good for WiFi) or "udp" (lower latency)
+  transport: tcp
+  # Number of frames to keep in ring buffer per camera
+  buffer_size: 3
+  # Seconds to wait before reconnecting a failed stream
+  reconnect_delay: 5
+  # Max consecutive reconnect attempts before giving up (-1 = infinite)
+  max_reconnect_attempts: -1
+  # Use hardware-accelerated decoding (requires NVIDIA GPU)
+  hwaccel: true
+
+inference:
+  # Triton server URL (when we add it in Phase 1)
+  triton_url: "localhost:8001"
+  # Batch size for detection
+  batch_size: 1
+
+storage:
+  # Where to store event database
+  db_path: "data/events.db"
+  # Where to store thumbnails and clips
+  media_path: "data/media"
+
+logging:
+  level: "INFO"
+  # Log to file in addition to stdout
+  file: "logs/ni.log"

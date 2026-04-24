@@ -1,0 +1,18 @@
+# Camera Configuration
+# Each camera has a unique ID, RTSP URL, and optional overrides
+
+cameras:
+  - id: "front_door"
+    url: "rtsp://192.168.1.10:554/stream1"
+    # Optional per-camera overrides (inherit from default.yaml if not set)
+    # target_fps: 5
+    # resolution: [1920, 1080]  # If not set, auto-detected via ffprobe
+
+  # Example: add more cameras
+  # - id: "backyard"
+  #   url: "rtsp://192.168.1.11:554/stream1"
+  #   target_fps: 3  # backyard is less important, lower fps saves resources
+
+  # For development: use the test RTSP relay script
+  # - id: "test_cam"
+  #   url: "rtsp://localhost:8554/test"
