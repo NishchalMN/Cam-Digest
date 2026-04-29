@@ -13,6 +13,8 @@ dependencies = [
     "pyyaml>=6.0",
     "numpy>=1.24",
     "opencv-python-headless>=4.8",  # headless = no GUI deps, smaller on Jetson
+    "onnx>=1.14",
+    "onnxruntime>=1.16",            # CPU inference + auto EP selection
 ]
 
 [project.optional-dependencies]
@@ -21,9 +23,13 @@ dev = [
     "pytest-cov",
     "ruff",
 ]
-inference = [
-    "tritonclient[all]>=2.34",
-    "onnxruntime-gpu>=1.15",
+export = [
+    "ultralytics>=8.0",             # YOLOv8 model + ONNX export
+    "torch>=2.0",                   # only needed for export, not inference
+]
+inference-gpu = [
+    "onnxruntime-gpu>=1.16",        # replaces onnxruntime for NVIDIA GPU users
+    "tritonclient[all]>=2.34",      # optional Triton serving path
 ]
 web = [
     "fastapi>=0.100",

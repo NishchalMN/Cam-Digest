@@ -10,8 +10,9 @@ data/events.db
 data/media/
 data/videos/*.mp4
 
-# Models (large binaries)
+# Models (large binaries — generated, not source)
 models/export/*.onnx
+models/export/*.pt
 models/tensorrt/*.engine
 
 # Logs
