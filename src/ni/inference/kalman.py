@@ -64,7 +64,7 @@ class KalmanBoxTracker:
         self.R = np.eye(4, dtype=np.float64)  # measurement noise
 
     def predict(self) -> np.ndarray:
-        """Advance state by one frame using the motion model. Returns predicted bbox [x1,y1,x2,y2]."""
+        """Advance state by one frame and return predicted bbox [x1,y1,x2,y2]."""
         self.x = self.F @ self.x
         self.P = self.F @ self.P @ self.F.T + self.Q
         self.age += 1
@@ -103,9 +103,11 @@ class KalmanBoxTracker:
     def _state_to_xyxy(self) -> np.ndarray:
         """Convert internal [cx, cy, w, h, ...] to [x1, y1, x2, y2]."""
         cx, cy, w, h = self.x[:4]
-        return np.array([
-            cx - w / 2,
-            cy - h / 2,
-            cx + w / 2,
-            cy + h / 2,
-        ])
+        return np.array(
+            [
+                cx - w / 2,
+                cy - h / 2,
+                cx + w / 2,
+                cy + h / 2,
+            ]
+        )

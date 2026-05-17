@@ -1,4 +1,4 @@
-.PHONY: install test lint format demo rtsp-server smoke-test download-sample-videos \
+.PHONY: install test lint format demo pipeline-demo rtsp-server smoke-test download-sample-videos \
         docker-build docker-up docker-down docker-shell docker-logs
 
 # Install in editable mode with dev dependencies
@@ -22,6 +22,11 @@ format:
 # Usage: make demo URL=rtsp://localhost:8554/test
 demo:
 	python scripts/demo_ingest.py $(if $(URL),--url $(URL),)
+
+# Run the full Phase 1 detection/tracking/event pipeline
+# Usage: make pipeline-demo VIDEO=data/videos/meva_samples/ex000-abandon-package.mp4
+pipeline-demo:
+	python scripts/demo_pipeline.py --reset-db $(if $(VIDEO),--video $(VIDEO),)
 
 # Start test RTSP server (pass VIDEO= for the video file)
 # Usage: make rtsp-server VIDEO=data/videos/test.mp4

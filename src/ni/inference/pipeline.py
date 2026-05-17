@@ -21,8 +21,8 @@ import numpy as np
 
 from ni.events.generator import EventGenerator
 from ni.events.store import EventStore
-from ni.inference.engine import InferenceEngine
 from ni.inference.detection import DetectionResult
+from ni.inference.engine import InferenceEngine
 from ni.inference.tracker import ByteTracker
 from ni.ingest.stream_manager import StreamManager
 
@@ -160,6 +160,28 @@ class DetectionPipeline:
             self._stats["events_created"] += len(events)
 
         return result
+
+    def flush_events(self, confirmed_only: bool = True) -> int:
+        """
+        Finalize active tracks into events.
+
+        This is mainly for finite file/video demos. RTSP streams can run
+        indefinitely, but a local clip may end before tracks age out naturally.
+        """
+        created = 0
+        for camera_id, tracker in self._trackers.items():
+            flushed = tracker.flush_active_tracks(confirmed_only=confirmed_only)
+            if not flushed:
+                continue
+
+            cache = self._frame_caches.get(camera_id, {})
+            events = self._event_gen.process_deleted_tracks(
+                flushed, camera_id, cache, self.target_fps
+            )
+            created += len(events)
+
+        self._stats["events_created"] += created
+        return created
 
     def _run_loop(self) -> None:
         """Main detection loop — runs in background thread."""

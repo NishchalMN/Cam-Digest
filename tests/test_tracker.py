@@ -5,10 +5,10 @@ import pytest
 
 from ni.inference.detection import Detection, DetectionResult
 from ni.inference.kalman import KalmanBoxTracker
-from ni.inference.tracker import ByteTracker, Track, TrackState, _iou
-
+from ni.inference.tracker import ByteTracker, TrackState, _iou
 
 # ── IoU helper ─────────────────────────────────────────────────────────
+
 
 class TestIoU:
     def test_perfect_overlap(self):
@@ -34,6 +34,7 @@ class TestIoU:
 
 
 # ── Kalman filter ──────────────────────────────────────────────────────
+
 
 class TestKalmanBoxTracker:
     def setup_method(self):
@@ -83,13 +84,22 @@ class TestKalmanBoxTracker:
 
 # ── ByteTracker ────────────────────────────────────────────────────────
 
+
 def _make_det(x1, y1, x2, y2, conf, class_id=0, class_name="person"):
-    return Detection(bbox=(x1, y1, x2, y2), confidence=conf, class_id=class_id, class_name=class_name)
+    return Detection(
+        bbox=(x1, y1, x2, y2),
+        confidence=conf,
+        class_id=class_id,
+        class_name=class_name,
+    )
+
 
 def _make_result(dets, frame_num=0, camera_id="cam1"):
     return DetectionResult(
-        camera_id=camera_id, frame_number=frame_num,
-        timestamp=float(frame_num), detections=dets,
+        camera_id=camera_id,
+        frame_number=frame_num,
+        timestamp=float(frame_num),
+        detections=dets,
     )
 
 
@@ -173,6 +183,26 @@ class TestByteTracker:
         deleted2 = tracker.pop_deleted_tracks()
         assert len(deleted2) == 0
 
+    def test_flush_active_tracks_finalizes_confirmed_tracks(self):
+        tracker = ByteTracker(min_hits_to_confirm=2)
+        for i in range(2):
+            tracker.update(_make_result([_make_det(0, 0, 50, 50, 0.9)], frame_num=i))
+
+        flushed = tracker.flush_active_tracks()
+
+        assert len(flushed) == 1
+        assert flushed[0].state == TrackState.DELETED
+        assert tracker.active_tracks == []
+
+    def test_flush_active_tracks_ignores_tentative_by_default(self):
+        tracker = ByteTracker(min_hits_to_confirm=3)
+        tracker.update(_make_result([_make_det(0, 0, 50, 50, 0.9)], frame_num=0))
+
+        flushed = tracker.flush_active_tracks()
+
+        assert flushed == []
+        assert len(tracker.active_tracks) == 1
+
     def test_iou_matrix_computation(self):
         track_boxes = [np.array([0, 0, 10, 10]), np.array([20, 20, 30, 30])]
         det_boxes = [np.array([0, 0, 10, 10]), np.array([50, 50, 60, 60])]
@@ -184,10 +214,12 @@ class TestByteTracker:
         assert iou[1, 1] == pytest.approx(0.0)
 
     def test_linear_assignment_greedy(self):
-        iou = np.array([
-            [0.8, 0.1],
-            [0.1, 0.7],
-        ])
+        iou = np.array(
+            [
+                [0.8, 0.1],
+                [0.1, 0.7],
+            ]
+        )
         mt, md, ut, ud = ByteTracker._linear_assignment(iou, threshold=0.3)
         assert set(zip(mt, md)) == {(0, 0), (1, 1)}
         assert ut == []

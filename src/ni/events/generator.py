@@ -23,7 +23,7 @@ import numpy as np
 
 from ni.events.models import Event
 from ni.events.store import EventStore
-from ni.inference.tracker import Track, TrackState
+from ni.inference.tracker import Track
 
 logger = logging.getLogger(__name__)
 
@@ -106,9 +106,7 @@ class EventGenerator:
         if self.save_thumbnails and frame_cache and best_idx < len(track.frame_numbers):
             best_frame_num = track.frame_numbers[best_idx]
             if best_frame_num in frame_cache:
-                thumbnail_path = self._save_thumbnail(
-                    frame_cache[best_frame_num], track, camera_id
-                )
+                thumbnail_path = self._save_thumbnail(frame_cache[best_frame_num], track, camera_id)
 
         now = datetime.utcnow()
         entered_at = now  # approximate — real system would use frame timestamps
@@ -125,9 +123,7 @@ class EventGenerator:
             duration_sec=duration_sec,
         )
 
-    def _save_thumbnail(
-        self, frame: np.ndarray, track: Track, camera_id: str
-    ) -> Path | None:
+    def _save_thumbnail(self, frame: np.ndarray, track: Track, camera_id: str) -> Path | None:
         """Save a cropped thumbnail of the detected object."""
         if track.latest_bbox is None:
             return None

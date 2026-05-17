@@ -9,6 +9,7 @@ detection (Phase 4) pipelines.
 from __future__ import annotations
 
 from datetime import datetime
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -17,17 +18,17 @@ class Event(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
-    id: int | None = None               # auto-set by SQLite
+    id: int | None = None  # auto-set by SQLite
     camera_id: str
     track_id: int
-    class_name: str                      # "person", "car", etc.
-    confidence: float                    # best confidence during track
-    bbox_json: str = "[]"                # best bbox as JSON string
+    class_name: str  # "person", "car", etc.
+    confidence: float  # best confidence during track
+    bbox_json: str = "[]"  # best bbox as JSON string
     thumbnail_path: str | None = None
     clip_path: str | None = None
     entered_at: datetime
     exited_at: datetime | None = None
     duration_sec: float = 0.0
-    action_label: str | None = None      # Phase 2: "lingering", "carrying", etc.
+    action_label: str | None = None  # Phase 2: "lingering", "carrying", etc.
     action_confidence: float | None = None
     created_at: datetime = Field(default_factory=datetime.utcnow)

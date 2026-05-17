@@ -76,6 +76,5 @@ def setup_logging(config: LoggingConfig) -> None:
 
     logger = logging.getLogger(__name__)
     logger.info(
-        f"Logging initialized: level={config.level.upper()}, "
-        f"file={config.file or 'disabled'}"
+        f"Logging initialized: level={config.level.upper()}, file={config.file or 'disabled'}"
     )

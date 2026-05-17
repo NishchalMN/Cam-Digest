@@ -126,9 +126,11 @@ class CameraStream:
             cmd += ["-rtsp_transport", self.config.transport]
 
         cmd += [
-            "-print_format", "json",
+            "-print_format",
+            "json",
             "-show_streams",
-            "-select_streams", "v:0",  # first video stream only
+            "-select_streams",
+            "v:0",  # first video stream only
             self.camera.url,
         ]
 
@@ -158,20 +160,29 @@ class CameraStream:
         if self.config.hwaccel:
             cmd += ["-hwaccel", "cuda"]
 
-        # -rtsp_transport is only valid for rtsp:// URLs; ignored for file paths
-        if self.camera.url.lower().startswith("rtsp://"):
+        is_rtsp = self.camera.url.lower().startswith("rtsp://")
+
+        # -rtsp_transport is only valid for rtsp:// URLs; file paths reject it.
+        if is_rtsp:
             cmd += ["-rtsp_transport", self.config.transport]
+        else:
+            # Local files are otherwise decoded as fast as possible. -re throttles
+            # input to real time so demos behave like camera streams.
+            cmd += ["-re"]
 
         cmd += ["-i", self.camera.url]
 
         # Frame decimation + output as raw BGR pixels to stdout
         cmd += [
-            "-vf", f"fps={target_fps}",
-            "-f", "rawvideo",
-            "-pix_fmt", "bgr24",
+            "-vf",
+            f"fps={target_fps}",
+            "-f",
+            "rawvideo",
+            "-pix_fmt",
+            "bgr24",
             "-an",  # no audio
             "-sn",  # no subtitles
-            "-",    # output to stdout
+            "-",  # output to stdout
         ]
 
         return cmd
@@ -232,9 +243,7 @@ class CameraStream:
                 break
 
             # Reshape raw bytes into BGR numpy array
-            frame_data = np.frombuffer(raw, dtype=np.uint8).reshape(
-                self._height, self._width, 3
-            )
+            frame_data = np.frombuffer(raw, dtype=np.uint8).reshape(self._height, self._width, 3)
 
             frame = Frame(
                 data=frame_data,

@@ -13,10 +13,9 @@ import atexit
 import logging
 import signal
 import threading
-import time
 
 from ni.config import AppConfig
-from ni.ingest.camera_stream import CameraStream, StreamState
+from ni.ingest.camera_stream import CameraStream
 from ni.ingest.frame_buffer import Frame
 
 logger = logging.getLogger(__name__)
@@ -89,10 +88,7 @@ class StreamManager:
 
     def get_all_frames(self) -> dict[str, Frame | None]:
         """Get the latest frame from every camera. Useful for batch inference."""
-        return {
-            cam_id: stream.buffer.get_latest()
-            for cam_id, stream in self._streams.items()
-        }
+        return {cam_id: stream.buffer.get_latest() for cam_id, stream in self._streams.items()}
 
     @property
     def camera_ids(self) -> list[str]:

@@ -5,6 +5,10 @@ from ni.inference.engine import InferenceEngine
 from ni.inference.tracker import ByteTracker, Track, TrackState
 
 __all__ = [
-    "Detection", "DetectionResult", "InferenceEngine",
-    "ByteTracker", "Track", "TrackState",
+    "Detection",
+    "DetectionResult",
+    "InferenceEngine",
+    "ByteTracker",
+    "Track",
+    "TrackState",
 ]

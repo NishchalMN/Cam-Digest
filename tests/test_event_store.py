@@ -1,8 +1,6 @@
 """Tests for SQLite event store and Event model."""
 
-import tempfile
 from datetime import datetime, timedelta
-from pathlib import Path
 
 import pytest
 
@@ -124,7 +122,7 @@ class TestEventStore:
             track_id=42,
             class_name="car",
             confidence=0.85,
-            bbox_json='[10, 20, 300, 400]',
+            bbox_json="[10, 20, 300, 400]",
             thumbnail_path="/tmp/thumb.jpg",
             entered_at=now,
             exited_at=now,
@@ -142,7 +140,7 @@ class TestEventStore:
         assert e.track_id == 42
         assert e.class_name == "car"
         assert e.confidence == pytest.approx(0.85)
-        assert e.bbox_json == '[10, 20, 300, 400]'
+        assert e.bbox_json == "[10, 20, 300, 400]"
         assert e.thumbnail_path == "/tmp/thumb.jpg"
         assert e.duration_sec == pytest.approx(12.5)
         assert e.action_label == "parked"

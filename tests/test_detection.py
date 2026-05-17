@@ -1,16 +1,20 @@
 """Tests for detection data models and inference engine postprocessing."""
 
-import numpy as np
 import pytest
 
-from ni.inference.detection import Detection, DetectionResult, COCO_CLASSES
-
+from ni.inference.detection import COCO_CLASSES, Detection, DetectionResult
 
 # ── Detection dataclass ────────────────────────────────────────────────
 
+
 class TestDetection:
     def test_basic_properties(self):
-        det = Detection(bbox=(10.0, 20.0, 110.0, 120.0), confidence=0.9, class_id=0, class_name="person")
+        det = Detection(
+            bbox=(10.0, 20.0, 110.0, 120.0),
+            confidence=0.9,
+            class_id=0,
+            class_name="person",
+        )
         assert det.width == 100.0
         assert det.height == 100.0
         assert det.area == 10000.0
@@ -30,6 +34,7 @@ class TestDetection:
 
 # ── DetectionResult ────────────────────────────────────────────────────
 
+
 class TestDetectionResult:
     def _make_result(self):
         dets = [
@@ -38,7 +43,10 @@ class TestDetectionResult:
             Detection(bbox=(50, 50, 80, 80), confidence=0.4, class_id=0, class_name="person"),
         ]
         return DetectionResult(
-            camera_id="cam1", frame_number=42, timestamp=1.0, detections=dets,
+            camera_id="cam1",
+            frame_number=42,
+            timestamp=1.0,
+            detections=dets,
         )
 
     def test_count(self):
@@ -71,11 +79,14 @@ class TestDetectionResult:
 
 # ── COCO classes ───────────────────────────────────────────────────────
 
+
 def test_coco_classes_length():
     assert len(COCO_CLASSES) == 80
 
+
 def test_coco_classes_person_is_zero():
     assert COCO_CLASSES[0] == "person"
+
 
 def test_coco_classes_car_is_two():
     assert COCO_CLASSES[2] == "car"

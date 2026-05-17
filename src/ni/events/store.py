@@ -15,7 +15,6 @@ WAL (Write-Ahead Logging) mode:
 
 from __future__ import annotations
 
-import json
 import logging
 import sqlite3
 from contextlib import contextmanager
@@ -112,11 +111,18 @@ class EventStore:
                     action_label, action_confidence)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
-                    event.camera_id, event.track_id, event.class_name,
-                    event.confidence, event.bbox_json,
-                    event.thumbnail_path, event.clip_path,
-                    event.entered_at, event.exited_at, event.duration_sec,
-                    event.action_label, event.action_confidence,
+                    event.camera_id,
+                    event.track_id,
+                    event.class_name,
+                    event.confidence,
+                    event.bbox_json,
+                    event.thumbnail_path,
+                    event.clip_path,
+                    event.entered_at,
+                    event.exited_at,
+                    event.duration_sec,
+                    event.action_label,
+                    event.action_confidence,
                 ),
             )
             conn.commit()

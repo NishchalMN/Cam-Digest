@@ -6,7 +6,9 @@ dist/
 build/
 
 # Data (generated, large)
-data/events.db
+data/*.db
+data/*.db-shm
+data/*.db-wal
 data/media/
 data/videos/*.mp4
 data/videos/**/*.mp4

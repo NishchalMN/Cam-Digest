@@ -30,10 +30,10 @@ logger = logging.getLogger(__name__)
 
 
 class TrackState(Enum):
-    TENTATIVE = auto()   # new track, not yet confirmed (might be noise)
-    CONFIRMED = auto()   # seen enough times to be real
-    LOST = auto()        # not matched for a few frames (still trackable)
-    DELETED = auto()     # lost for too long, removed
+    TENTATIVE = auto()  # new track, not yet confirmed (might be noise)
+    CONFIRMED = auto()  # seen enough times to be real
+    LOST = auto()  # not matched for a few frames (still trackable)
+    DELETED = auto()  # lost for too long, removed
 
 
 @dataclass
@@ -116,6 +116,26 @@ class ByteTracker:
         self._deleted_tracks = []
         return deleted
 
+    def flush_active_tracks(self, confirmed_only: bool = True) -> list[Track]:
+        """
+        Finalize tracks that are still alive.
+
+        Live RTSP streams naturally delete tracks when objects leave the frame.
+        Finite video files can end while objects are still active, so demos and
+        offline evaluation need an explicit flush step to create final events.
+        """
+        if confirmed_only:
+            flushed = [t for t in self._tracks if t.state == TrackState.CONFIRMED]
+        else:
+            flushed = [t for t in self._tracks if t.state != TrackState.DELETED]
+
+        for track in flushed:
+            track.state = TrackState.DELETED
+
+        flushed_ids = {id(t) for t in flushed}
+        self._tracks = [t for t in self._tracks if id(t) not in flushed_ids]
+        return flushed
+
     def update(self, detection_result: DetectionResult) -> list[Track]:
         """
         Process one frame's detections and return active tracks.
@@ -160,8 +180,9 @@ class ByteTracker:
                 [np.array(d.bbox) for d in high_dets],
             )
 
-            matched_t, matched_d, unmatched_tracks, unmatched_high = \
-                self._linear_assignment(iou_matrix, self.match_threshold)
+            matched_t, matched_d, unmatched_tracks, unmatched_high = self._linear_assignment(
+                iou_matrix, self.match_threshold
+            )
 
             for t_idx, d_idx in zip(matched_t, matched_d):
                 self._update_track(self._tracks[t_idx], high_dets[d_idx], frame_num)
@@ -174,8 +195,9 @@ class ByteTracker:
                 [np.array(d.bbox) for d in low_dets],
             )
 
-            matched_t, matched_d, still_unmatched_t, _ = \
-                self._linear_assignment(iou_matrix, self.match_threshold)
+            matched_t, matched_d, still_unmatched_t, _ = self._linear_assignment(
+                iou_matrix, self.match_threshold
+            )
 
             for t_idx, d_idx in zip(matched_t, matched_d):
                 self._update_track(remaining_tracks[t_idx], low_dets[d_idx], frame_num)

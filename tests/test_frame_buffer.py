@@ -1,7 +1,8 @@
 """Tests for the FrameBuffer ring buffer."""
 
-import numpy as np
 import time
+
+import numpy as np
 
 from ni.ingest.frame_buffer import Frame, FrameBuffer
 

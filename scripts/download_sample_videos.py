@@ -14,7 +14,6 @@ import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
-
 BASE_URL = "https://mevadata-public-01.s3.amazonaws.com/examples/videos"
 
 
@@ -100,7 +99,10 @@ def main() -> int:
         return 1
 
     print(f"\nDone. Downloaded samples are in: {output_dir}")
-    print("Try: python scripts/smoke_test.py --video data/videos/meva_samples/ex000-abandon-package.mp4")
+    print(
+        "Try: python scripts/smoke_test.py "
+        "--video data/videos/meva_samples/ex000-abandon-package.mp4"
+    )
     return 0
 
 

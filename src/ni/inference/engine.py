@@ -50,16 +50,20 @@ class InferenceEngine:
         iou_threshold: float = 0.45,
         input_size: int = 640,
         providers: list[str] | None = None,
+        allowed_classes: set[str] | list[str] | tuple[str, ...] | None = None,
     ):
         self.conf_threshold = conf_threshold
         self.iou_threshold = iou_threshold
         self.input_size = input_size
+        self.allowed_classes = set(allowed_classes) if allowed_classes is not None else None
 
         selected = providers or self._select_providers()
         logger.info(f"Loading ONNX model: {model_path}")
         logger.info(f"Requested providers: {selected}")
+        if self.allowed_classes:
+            logger.info(f"Allowed classes: {sorted(self.allowed_classes)}")
 
-        self.session = ort.InferenceSession(model_path, providers=selected)
+        self.session = self._create_session(model_path, selected)
 
         active = self.session.get_providers()
         logger.info(f"Active providers: {active}")
@@ -80,6 +84,30 @@ class InferenceEngine:
             selected = ["CPUExecutionProvider"]
 
         return selected
+
+    def _create_session(self, model_path: str, providers: list[str]) -> ort.InferenceSession:
+        """
+        Create an ONNX Runtime session with provider fallback.
+
+        Provider availability only means the runtime knows about a backend. A
+        specific model can still fail to compile on that backend, so startup
+        must try the next provider instead of crashing.
+        """
+        errors: list[str] = []
+        for start_idx in range(len(providers)):
+            candidate = providers[start_idx:]
+            try:
+                return ort.InferenceSession(model_path, providers=candidate)
+            except Exception as exc:
+                errors.append(f"{candidate}: {exc}")
+                logger.warning(
+                    "Failed to initialize ONNX Runtime providers %s; trying fallback",
+                    candidate,
+                )
+
+        raise RuntimeError(
+            "Could not initialize ONNX Runtime session with any provider:\n" + "\n".join(errors)
+        )
 
     def _warmup(self) -> None:
         """Run one dummy inference to trigger JIT compilation / graph optimization."""
@@ -129,18 +157,25 @@ class InferenceEngine:
         results = []
         for i in range(n):
             detections = self._postprocess(raw[i], ratios[i], pads[i])
-            results.append(DetectionResult(
-                camera_id=camera_ids[i],
-                frame_number=frame_numbers[i],
-                timestamp=timestamps[i],
-                detections=detections,
-                frame_data=frames[i],
-            ))
+            results.append(
+                DetectionResult(
+                    camera_id=camera_ids[i],
+                    frame_number=frame_numbers[i],
+                    timestamp=timestamps[i],
+                    detections=detections,
+                    frame_data=frames[i],
+                )
+            )
 
         return results
 
-    def detect_single(self, frame: np.ndarray, camera_id: str = "unknown",
-                      frame_number: int = 0, timestamp: float = 0.0) -> DetectionResult:
+    def detect_single(
+        self,
+        frame: np.ndarray,
+        camera_id: str = "unknown",
+        frame_number: int = 0,
+        timestamp: float = 0.0,
+    ) -> DetectionResult:
         """Convenience: detect on a single frame."""
         results = self.detect([frame], [camera_id], [frame_number], [timestamp])
         return results[0]
@@ -173,9 +208,7 @@ class InferenceEngine:
 
         return np.stack(batch), ratios, pads
 
-    def _letterbox(
-        self, img: np.ndarray
-    ) -> tuple[np.ndarray, float, tuple[int, int]]:
+    def _letterbox(self, img: np.ndarray) -> tuple[np.ndarray, float, tuple[int, int]]:
         """
         Resize image with padding to maintain aspect ratio.
 
@@ -199,13 +232,11 @@ class InferenceEngine:
         left = pad_w // 2
 
         padded = np.full((target, target, 3), 114, dtype=np.uint8)  # gray padding
-        padded[top:top + new_h, left:left + new_w] = resized
+        padded[top : top + new_h, left : left + new_w] = resized
 
         return padded, ratio, (left, top)
 
-    def _postprocess(
-        self, raw: np.ndarray, ratio: float, pad: tuple[int, int]
-    ) -> list[Detection]:
+    def _postprocess(self, raw: np.ndarray, ratio: float, pad: tuple[int, int]) -> list[Detection]:
         """
         Postprocess raw YOLOv8 output for one image:
           1. Transpose [84, 8400] → [8400, 84]
@@ -235,6 +266,21 @@ class InferenceEngine:
         if len(boxes_cxcywh) == 0:
             return []
 
+        if self.allowed_classes is not None:
+            class_names = np.array(
+                [
+                    COCO_CLASSES[int(cid)] if int(cid) < len(COCO_CLASSES) else f"class_{int(cid)}"
+                    for cid in class_ids
+                ]
+            )
+            class_mask = np.isin(class_names, list(self.allowed_classes))
+            boxes_cxcywh = boxes_cxcywh[class_mask]
+            confidences = confidences[class_mask]
+            class_ids = class_ids[class_mask]
+
+        if len(boxes_cxcywh) == 0:
+            return []
+
         # Convert cx,cy,w,h → x1,y1,x2,y2
         boxes_xyxy = np.zeros_like(boxes_cxcywh)
         boxes_xyxy[:, 0] = boxes_cxcywh[:, 0] - boxes_cxcywh[:, 2] / 2  # x1
@@ -258,12 +304,14 @@ class InferenceEngine:
         detections = []
         for i in range(len(boxes_xyxy)):
             cid = int(class_ids[i])
-            detections.append(Detection(
-                bbox=tuple(boxes_xyxy[i].tolist()),
-                confidence=float(confidences[i]),
-                class_id=cid,
-                class_name=COCO_CLASSES[cid] if cid < len(COCO_CLASSES) else f"class_{cid}",
-            ))
+            detections.append(
+                Detection(
+                    bbox=tuple(boxes_xyxy[i].tolist()),
+                    confidence=float(confidences[i]),
+                    class_id=cid,
+                    class_name=COCO_CLASSES[cid] if cid < len(COCO_CLASSES) else f"class_{cid}",
+                )
+            )
 
         return detections
 

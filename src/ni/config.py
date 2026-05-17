@@ -25,7 +25,12 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class StreamConfig(BaseModel):
     """Settings for camera stream ingestion."""
 
-    target_fps: int = Field(default=5, ge=1, le=30, description="Frames per second after decimation")
+    target_fps: int = Field(
+        default=5,
+        ge=1,
+        le=30,
+        description="Frames per second after decimation",
+    )
     transport: str = Field(default="tcp", pattern="^(tcp|udp)$")
     buffer_size: int = Field(default=3, ge=1, le=100, description="Ring buffer size per camera")
     reconnect_delay: float = Field(default=5.0, ge=0)
