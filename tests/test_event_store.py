@@ -124,6 +124,8 @@ class TestEventStore:
             confidence=0.85,
             bbox_json="[10, 20, 300, 400]",
             thumbnail_path="/tmp/thumb.jpg",
+            evidence_json='{"start": "/tmp/start.jpg"}',
+            behavior_json='{"facts": [{"type": "appeared"}]}',
             entered_at=now,
             exited_at=now,
             duration_sec=12.5,
@@ -142,6 +144,8 @@ class TestEventStore:
         assert e.confidence == pytest.approx(0.85)
         assert e.bbox_json == "[10, 20, 300, 400]"
         assert e.thumbnail_path == "/tmp/thumb.jpg"
+        assert e.evidence_json == '{"start": "/tmp/start.jpg"}'
+        assert e.behavior_json == '{"facts": [{"type": "appeared"}]}'
         assert e.duration_sec == pytest.approx(12.5)
         assert e.action_label == "parked"
         assert e.action_confidence == pytest.approx(0.7)

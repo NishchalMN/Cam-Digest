@@ -26,6 +26,8 @@ class Event(BaseModel):
     bbox_json: str = "[]"  # best bbox as JSON string
     thumbnail_path: str | None = None
     clip_path: str | None = None
+    evidence_json: str = "{}"  # start/middle/end evidence image paths as JSON
+    behavior_json: str = "{}"  # deterministic temporal facts as JSON
     entered_at: datetime
     exited_at: datetime | None = None
     duration_sec: float = 0.0

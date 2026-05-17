@@ -25,7 +25,7 @@ from ni.events.models import Event
 
 logger = logging.getLogger(__name__)
 
-_SCHEMA_VERSION = 1
+_SCHEMA_VERSION = 2
 
 _CREATE_TABLE = """
 CREATE TABLE IF NOT EXISTS events (
@@ -37,6 +37,8 @@ CREATE TABLE IF NOT EXISTS events (
     bbox_json       TEXT DEFAULT '[]',
     thumbnail_path  TEXT,
     clip_path       TEXT,
+    evidence_json   TEXT DEFAULT '{}',
+    behavior_json   TEXT DEFAULT '{}',
     entered_at      TIMESTAMP NOT NULL,
     exited_at       TIMESTAMP,
     duration_sec    REAL DEFAULT 0.0,
@@ -76,6 +78,7 @@ class EventStore:
             conn.execute("PRAGMA journal_mode=WAL")
             conn.execute("PRAGMA busy_timeout=5000")  # wait up to 5s if locked
             conn.executescript(_CREATE_TABLE)
+            self._ensure_columns(conn)
             conn.executescript(_CREATE_INDICES)
             conn.executescript(_CREATE_VERSION)
 
@@ -84,9 +87,20 @@ class EventStore:
             row = cur.fetchone()
             if row is None:
                 conn.execute("INSERT INTO schema_version VALUES (?)", (_SCHEMA_VERSION,))
+            elif row["version"] < _SCHEMA_VERSION:
+                conn.execute("UPDATE schema_version SET version = ?", (_SCHEMA_VERSION,))
             conn.commit()
 
         logger.info(f"Event store initialized: {self.db_path}")
+
+    @staticmethod
+    def _ensure_columns(conn: sqlite3.Connection) -> None:
+        """Add v2 columns to existing SQLite databases without destructive migration."""
+        existing = {row["name"] for row in conn.execute("PRAGMA table_info(events)").fetchall()}
+        if "evidence_json" not in existing:
+            conn.execute("ALTER TABLE events ADD COLUMN evidence_json TEXT DEFAULT '{}'")
+        if "behavior_json" not in existing:
+            conn.execute("ALTER TABLE events ADD COLUMN behavior_json TEXT DEFAULT '{}'")
 
     @contextmanager
     def _connect(self):
@@ -107,9 +121,10 @@ class EventStore:
             cur = conn.execute(
                 """INSERT INTO events
                    (camera_id, track_id, class_name, confidence, bbox_json,
-                    thumbnail_path, clip_path, entered_at, exited_at, duration_sec,
+                    thumbnail_path, clip_path, evidence_json, behavior_json,
+                    entered_at, exited_at, duration_sec,
                     action_label, action_confidence)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     event.camera_id,
                     event.track_id,
@@ -118,6 +133,8 @@ class EventStore:
                     event.bbox_json,
                     event.thumbnail_path,
                     event.clip_path,
+                    event.evidence_json,
+                    event.behavior_json,
                     event.entered_at,
                     event.exited_at,
                     event.duration_sec,
@@ -208,6 +225,8 @@ class EventStore:
             bbox_json=row["bbox_json"],
             thumbnail_path=row["thumbnail_path"],
             clip_path=row["clip_path"],
+            evidence_json=row["evidence_json"],
+            behavior_json=row["behavior_json"],
             entered_at=row["entered_at"],
             exited_at=row["exited_at"],
             duration_sec=row["duration_sec"],
