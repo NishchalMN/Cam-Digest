@@ -8,6 +8,7 @@ email, or notification.
 
 from __future__ import annotations
 
+import json
 from collections import Counter
 from datetime import date, datetime, time, timedelta
 
@@ -78,10 +79,13 @@ class DailyDigestGenerator:
         ended_at = max(self._event_end(e) for e in cluster)
         total_duration = sum(e.duration_sec for e in cluster)
         representative = max(cluster, key=lambda e: e.confidence)
-        category = self._categorize(first.class_name, total_duration)
+        behavior_facts = self._collect_behavior_facts(cluster)
+        evidence_paths = self._collect_evidence_paths(cluster, representative)
+        category = self._categorize(first.class_name, total_duration, behavior_facts)
 
-        title = self._make_title(first.class_name, first.camera_id, len(cluster), category)
-        summary = self._make_summary(cluster, total_duration, category)
+        title = self._make_title(first.class_name, first.camera_id, started_at, category)
+        summary = self._make_summary(cluster, total_duration, category, behavior_facts)
+        why_included = self._make_why_included(cluster, total_duration, category, behavior_facts)
 
         return DigestItem(
             title=title,
@@ -94,11 +98,22 @@ class DailyDigestGenerator:
             event_count=len(cluster),
             event_ids=[e.id for e in cluster if e.id is not None],
             thumbnail_path=representative.thumbnail_path,
+            evidence_paths=evidence_paths,
+            behavior_facts=behavior_facts,
+            why_included=why_included,
         )
 
-    def _categorize(self, class_name: str, total_duration_sec: float) -> str:
-        if total_duration_sec >= self.linger_threshold_sec:
+    def _categorize(
+        self,
+        class_name: str,
+        total_duration_sec: float,
+        behavior_facts: list[str] | None = None,
+    ) -> str:
+        behavior_facts = behavior_facts or []
+        if total_duration_sec >= self.linger_threshold_sec or "lingered" in behavior_facts:
             return "lingering"
+        if "pass_through" in behavior_facts:
+            return "pass_through"
         if class_name in {"car", "truck", "bus", "motorcycle", "bicycle"}:
             return "vehicle"
         if class_name in {"dog", "cat"}:
@@ -117,21 +132,31 @@ class DailyDigestGenerator:
     def _make_title(
         class_name: str,
         camera_id: str,
-        event_count: int,
+        started_at: datetime,
         category: str,
     ) -> str:
         readable_camera = camera_id.replace("_", " ")
+        time_text = started_at.strftime("%I:%M %p").lstrip("0")
         if category == "lingering":
-            return f"Long {class_name} activity on {readable_camera}"
-        if event_count == 1:
-            return f"{class_name.title()} seen on {readable_camera}"
-        return f"{event_count} {class_name} events on {readable_camera}"
+            return f"Long {class_name} activity at {readable_camera} around {time_text}"
+        if category == "vehicle":
+            return f"Vehicle activity in {readable_camera} around {time_text}"
+        if category == "person_activity":
+            return f"Person activity at {readable_camera} around {time_text}"
+        if category == "pass_through":
+            return f"Pass-through activity at {readable_camera} around {time_text}"
+        if category == "animal":
+            return f"Animal activity at {readable_camera} around {time_text}"
+        if category == "object":
+            return f"Object activity at {readable_camera} around {time_text}"
+        return f"{class_name.title()} activity at {readable_camera} around {time_text}"
 
     @staticmethod
     def _make_summary(
         cluster: list[Event],
         total_duration_sec: float,
         category: str,
+        behavior_facts: list[str],
     ) -> str:
         first = cluster[0]
         time_text = first.entered_at.strftime("%I:%M %p").lstrip("0")
@@ -141,6 +166,11 @@ class DailyDigestGenerator:
                 f"{first.class_name.title()} activity lasted about "
                 f"{duration_text} near {time_text}."
             )
+        if "pass_through" in behavior_facts:
+            return (
+                f"{first.class_name.title()} moved through configured zones around "
+                f"{time_text}, lasting about {duration_text}."
+            )
         if len(cluster) == 1:
             return (
                 f"One {first.class_name} event around {time_text}, lasting about {duration_text}."
@@ -149,6 +179,56 @@ class DailyDigestGenerator:
             f"{len(cluster)} related {first.class_name} events around {time_text}, "
             f"totaling about {duration_text}."
         )
+
+    @staticmethod
+    def _make_why_included(
+        cluster: list[Event],
+        total_duration_sec: float,
+        category: str,
+        behavior_facts: list[str],
+    ) -> str:
+        if category == "lingering":
+            return f"Included because tracked activity lasted about {total_duration_sec:.0f}s."
+        if "pass_through" in behavior_facts:
+            return "Included because the track crossed configured camera zones."
+        if len(cluster) > 1:
+            return f"Included because {len(cluster)} related detections were clustered together."
+        return "Included because a tracked object produced a complete enter/exit event."
+
+    @staticmethod
+    def _collect_behavior_facts(cluster: list[Event]) -> list[str]:
+        facts = []
+        for event in cluster:
+            data = _json_dict(event.behavior_json)
+            for fact in data.get("facts", []):
+                fact_type = fact.get("type") if isinstance(fact, dict) else None
+                if fact_type and fact_type not in facts:
+                    facts.append(fact_type)
+            if event.action_label and event.action_label not in facts:
+                facts.append(event.action_label)
+        return facts
+
+    @staticmethod
+    def _collect_evidence_paths(cluster: list[Event], representative: Event) -> dict[str, str]:
+        first = cluster[0]
+        last = cluster[-1]
+        evidence = {
+            "start": _json_dict(first.evidence_json).get("start") or first.thumbnail_path,
+            "middle": _json_dict(representative.evidence_json).get("middle")
+            or representative.thumbnail_path,
+            "end": _json_dict(last.evidence_json).get("end") or last.thumbnail_path,
+        }
+        return {k: v for k, v in evidence.items() if v}
+
+
+def _json_dict(raw: str | None) -> dict:
+    if not raw:
+        return {}
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError:
+        return {}
+    return data if isinstance(data, dict) else {}
 
 
 def render_text_digest(digest: DailyDigest) -> str:

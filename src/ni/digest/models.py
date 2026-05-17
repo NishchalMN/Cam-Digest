@@ -20,6 +20,10 @@ class DigestItem:
     event_count: int
     event_ids: list[int] = field(default_factory=list)
     thumbnail_path: str | None = None
+    evidence_paths: dict[str, str] = field(default_factory=dict)
+    behavior_facts: list[str] = field(default_factory=list)
+    why_included: str = ""
+    enrichment_note: str | None = None
 
     @property
     def duration_sec(self) -> float:

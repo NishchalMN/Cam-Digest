@@ -1,5 +1,6 @@
 """Tests for daily digest generation."""
 
+import json
 from datetime import datetime, timedelta
 
 import pytest
@@ -21,12 +22,20 @@ def _event(
     class_name: str = "person",
     duration_sec: float = 5.0,
     confidence: float = 0.8,
+    thumbnail_path: str | None = None,
+    evidence_json: str = "{}",
+    behavior_json: str = "{}",
+    action_label: str | None = None,
 ):
     return Event(
         camera_id=camera_id,
         track_id=track_id,
         class_name=class_name,
         confidence=confidence,
+        thumbnail_path=thumbnail_path,
+        evidence_json=evidence_json,
+        behavior_json=behavior_json,
+        action_label=action_label,
         entered_at=entered_at,
         exited_at=entered_at + timedelta(seconds=duration_sec),
         duration_sec=duration_sec,
@@ -45,6 +54,7 @@ def test_digest_clusters_nearby_same_camera_same_class(store):
     assert digest.item_count == 1
     assert digest.items[0].event_count == 3
     assert digest.items[0].category == "person_activity"
+    assert digest.items[0].title == "Person activity at front door around 10:00 AM"
 
 
 def test_digest_splits_events_past_cluster_window(store):
@@ -76,6 +86,41 @@ def test_digest_marks_lingering_activity(store):
 
     assert digest.items[0].category == "lingering"
     assert "Long person activity" in digest.items[0].title
+
+
+def test_digest_collects_behavior_facts_and_evidence(store, tmp_path):
+    start = datetime(2026, 5, 17, 10, 0, 0)
+    start_img = tmp_path / "start.jpg"
+    middle_img = tmp_path / "middle.jpg"
+    end_img = tmp_path / "end.jpg"
+    for path in (start_img, middle_img, end_img):
+        path.write_bytes(b"image")
+
+    store.insert(
+        _event(
+            start,
+            class_name="car",
+            camera_id="driveway",
+            thumbnail_path=str(middle_img),
+            evidence_json=json.dumps(
+                {"start": str(start_img), "middle": str(middle_img), "end": str(end_img)}
+            ),
+            behavior_json=json.dumps({"facts": [{"type": "vehicle_activity"}]}),
+            action_label="vehicle_activity",
+        )
+    )
+
+    digest = DailyDigestGenerator(store).generate(start.date())
+    item = digest.items[0]
+
+    assert item.title == "Vehicle activity in driveway around 10:00 AM"
+    assert item.evidence_paths == {
+        "start": str(start_img),
+        "middle": str(middle_img),
+        "end": str(end_img),
+    }
+    assert "vehicle_activity" in item.behavior_facts
+    assert item.why_included
 
 
 def test_render_text_digest_empty(store):
