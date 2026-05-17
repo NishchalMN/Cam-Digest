@@ -13,13 +13,17 @@ events spread across a single day.
 from __future__ import annotations
 
 import argparse
+import json
 import logging
+import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 
 import cv2
+import yaml
 
+from ni.behavior import zones_from_config
 from ni.config import LoggingConfig
 from ni.digest import DailyDigestGenerator, render_text_digest
 from ni.events.generator import EventGenerator
@@ -73,6 +77,37 @@ def _reset_database(db_path: str) -> None:
     for path in (db, db.with_name(f"{db.name}-wal"), db.with_name(f"{db.name}-shm")):
         if path.exists():
             path.unlink()
+
+
+def _load_manifest(path: str | None) -> tuple[list[ScenarioClip], dict]:
+    if not path:
+        return DEFAULT_SCENARIO, {}
+
+    manifest_path = Path(path)
+    if not manifest_path.exists():
+        return DEFAULT_SCENARIO, {}
+
+    data = yaml.safe_load(manifest_path.read_text()) or {}
+    clips = [
+        ScenarioClip(
+            label=str(item["label"]),
+            path=str(item["path"]),
+            camera_id=str(item["camera_id"]),
+            offset_min=int(item["offset_min"]),
+        )
+        for item in data.get("clips", [])
+    ]
+    return clips or DEFAULT_SCENARIO, data
+
+
+def _zones_from_manifest(manifest: dict) -> dict:
+    cameras = manifest.get("cameras", {}) if manifest else {}
+    zones_by_camera = {}
+    for camera_id, camera_config in cameras.items():
+        zones = zones_from_config(camera_config.get("zones", {}))
+        if zones:
+            zones_by_camera[str(camera_id)] = zones
+    return zones_by_camera
 
 
 def _process_clip(
@@ -152,6 +187,8 @@ def main() -> int:
     parser.add_argument("--db", default="data/scenario_events.db")
     parser.add_argument("--media-dir", default="data/scenario_media")
     parser.add_argument("--model", default="models/export/yolov8n.onnx")
+    parser.add_argument("--manifest", default="configs/demo_scenario.yaml")
+    parser.add_argument("--report", default="data/scenario_report.json")
     parser.add_argument("--date", default=datetime.utcnow().strftime("%Y-%m-%d"))
     parser.add_argument("--sample-fps", type=float, default=5.0)
     parser.add_argument("--max-seconds", type=float, default=8.0)
@@ -166,7 +203,8 @@ def main() -> int:
     if args.reset_db:
         _reset_database(args.db)
 
-    missing = [clip.path for clip in DEFAULT_SCENARIO if not Path(clip.path).exists()]
+    scenario, manifest = _load_manifest(args.manifest)
+    missing = [clip.path for clip in scenario if not Path(clip.path).exists()]
     if missing:
         logger.error("Missing sample videos: %s", missing)
         logger.error("Run: make download-sample-videos")
@@ -176,7 +214,11 @@ def main() -> int:
     allowed_classes = {c.strip() for c in args.classes.split(",") if c.strip()}
 
     store = EventStore(args.db)
-    event_generator = EventGenerator(store=store, media_path=args.media_dir)
+    event_generator = EventGenerator(
+        store=store,
+        media_path=args.media_dir,
+        zones_by_camera=_zones_from_manifest(manifest),
+    )
     engine = InferenceEngine(
         model_path=args.model,
         conf_threshold=args.conf_threshold,
@@ -184,8 +226,10 @@ def main() -> int:
     )
 
     total_events = 0
-    for clip in DEFAULT_SCENARIO:
-        total_events += _process_clip(
+    clip_reports = []
+    for clip in scenario:
+        started = time.perf_counter()
+        events_created = _process_clip(
             clip=clip,
             engine=engine,
             event_generator=event_generator,
@@ -193,12 +237,38 @@ def main() -> int:
             sample_fps=args.sample_fps,
             max_seconds=args.max_seconds,
         )
+        runtime_sec = time.perf_counter() - started
+        total_events += events_created
+        clip_reports.append(
+            {
+                "label": clip.label,
+                "camera_id": clip.camera_id,
+                "events_created": events_created,
+                "runtime_sec": round(runtime_sec, 3),
+            }
+        )
 
     digest = DailyDigestGenerator(store=store).generate(scenario_start.date())
+    report_path = Path(args.report)
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    report_path.write_text(
+        json.dumps(
+            {
+                "date": scenario_start.date().isoformat(),
+                "db": args.db,
+                "digest_items": digest.item_count,
+                "events_created": total_events,
+                "clips": clip_reports,
+            },
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
     print()
     print(render_text_digest(digest))
     print()
     print(f"Scenario DB: {args.db}")
+    print(f"Scenario report: {report_path}")
     print(f"Events created: {total_events}")
     return 0
 

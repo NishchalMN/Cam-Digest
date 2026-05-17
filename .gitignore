@@ -12,6 +12,8 @@ data/*.db-wal
 data/media/
 data/scenario_media/
 data/visualizations/
+data/digests/
+data/*_report.json
 data/videos/*.mp4
 data/videos/**/*.mp4
 

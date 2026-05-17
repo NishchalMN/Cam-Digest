@@ -1,0 +1,44 @@
+# Reproducible public-clip digest scenario.
+#
+# The clips are downloaded by:
+#   make download-sample-videos
+#
+# Zone points are normalized [0, 1] coordinates so the scenario is robust to
+# source resolution changes.
+
+cameras:
+  front_door:
+    zones:
+      approach:
+        points: [[0.0, 0.25], [1.0, 0.25], [1.0, 0.72], [0.0, 0.72]]
+      threshold:
+        points: [[0.0, 0.72], [1.0, 0.72], [1.0, 1.0], [0.0, 1.0]]
+  driveway:
+    zones:
+      street_side:
+        points: [[0.0, 0.0], [1.0, 0.0], [1.0, 0.45], [0.0, 0.45]]
+      driveway_area:
+        points: [[0.0, 0.45], [1.0, 0.45], [1.0, 1.0], [0.0, 1.0]]
+
+clips:
+  - label: abandon_package
+    path: data/videos/meva_samples/ex000-abandon-package.mp4
+    camera_id: front_door
+    offset_min: 480
+  - label: enter_vehicle
+    path: data/videos/meva_samples/ex013-enter-vehicle.mp4
+    camera_id: driveway
+    offset_min: 600
+  - label: load_vehicle
+    path: data/videos/meva_samples/ex033-load-vehicle.mp4
+    camera_id: driveway
+    offset_min: 840
+  - label: vehicle_pickup
+    path: data/videos/meva_samples/ex093-vehicle-picksup-person.mp4
+    camera_id: driveway
+    offset_min: 1080
+
+expected:
+  min_digest_items: 3
+  min_evidence_items: 3
+  required_categories: ["pass_through", "vehicle"]

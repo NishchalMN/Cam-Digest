@@ -1,50 +1,67 @@
 .PHONY: install test lint format demo pipeline-demo visualize-pipeline inspect-events \
-        generate-digest digest-scenario rtsp-server smoke-test download-sample-videos \
+        generate-digest digest-scenario digest-html-demo evaluate-digest ni-doctor \
+        rtsp-server smoke-test download-sample-videos \
         docker-build docker-up docker-down docker-shell docker-logs
+
+PYTHON ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python)
+RUFF ?= $(if $(wildcard .venv/bin/ruff),.venv/bin/ruff,ruff)
+PYTEST ?= $(if $(wildcard .venv/bin/pytest),.venv/bin/pytest,pytest)
 
 # Install in editable mode with dev dependencies
 install:
-	pip install -e ".[dev]"
+	$(PYTHON) -m pip install -e ".[dev]"
 
 # Run tests
 test:
-	pytest tests/ -v
+	$(PYTEST) tests/ -v
 
 # Lint with ruff
 lint:
-	ruff check src/ tests/
-	ruff format --check src/ tests/
+	$(RUFF) check src/ tests/ scripts/
+	$(RUFF) format --check src/ tests/ scripts/
 
 # Format code
 format:
-	ruff format src/ tests/
+	$(RUFF) format src/ tests/
 
 # Run the demo ingestion script (pass URL= to override)
 # Usage: make demo URL=rtsp://localhost:8554/test
 demo:
-	python scripts/demo_ingest.py $(if $(URL),--url $(URL),)
+	$(PYTHON) scripts/demo_ingest.py $(if $(URL),--url $(URL),)
 
 # Run the full Phase 1 detection/tracking/event pipeline
 # Usage: make pipeline-demo VIDEO=data/videos/meva_samples/ex000-abandon-package.mp4
 pipeline-demo:
-	python scripts/demo_pipeline.py --reset-db $(if $(VIDEO),--video $(VIDEO),)
+	$(PYTHON) scripts/demo_pipeline.py --reset-db $(if $(VIDEO),--video $(VIDEO),)
 
 # Save annotated detection/tracking video and keyframes for visual QA
 # Usage: make visualize-pipeline VIDEO=data/videos/meva_samples/ex000-abandon-package.mp4
 visualize-pipeline:
-	python scripts/visualize_pipeline.py $(if $(VIDEO),--video $(VIDEO),)
+	$(PYTHON) scripts/visualize_pipeline.py $(if $(VIDEO),--video $(VIDEO),)
 
 # Inspect raw events in the demo SQLite database
 inspect-events:
-	python scripts/inspect_events.py
+	$(PYTHON) scripts/inspect_events.py
 
 # Generate a text daily digest from the demo SQLite database
 generate-digest:
-	python scripts/generate_digest.py
+	$(PYTHON) scripts/generate_digest.py
 
 # Process several real clips as one synthetic day and generate a digest
 digest-scenario:
-	python scripts/run_digest_scenario.py --reset-db
+	$(PYTHON) scripts/run_digest_scenario.py --manifest configs/demo_scenario.yaml --reset-db
+
+# Render the scenario digest as static HTML
+digest-html-demo:
+	$(PYTHON) scripts/render_digest_html.py --db data/scenario_events.db --out data/digests/demo.html --enrich none
+
+# Evaluate the scenario digest against the manifest
+evaluate-digest:
+	$(PYTHON) scripts/evaluate_digest.py --manifest configs/demo_scenario.yaml --db data/scenario_events.db
+
+# Print hardware capability and runtime recommendation
+ni-doctor:
+	$(PYTHON) scripts/ni_doctor.py --explain
 
 # Start test RTSP server (pass VIDEO= for the video file)
 # Usage: make rtsp-server VIDEO=data/videos/test.mp4
@@ -60,11 +77,11 @@ generate-test-video:
 # Usage: make smoke-test
 # Usage: make smoke-test VIDEO=data/videos/my_video.mp4
 smoke-test:
-	python scripts/smoke_test.py $(if $(VIDEO),--video $(VIDEO),)
+	$(PYTHON) scripts/smoke_test.py $(if $(VIDEO),--video $(VIDEO),)
 
 # Download a small real surveillance-style sample pack from public MEVA examples
 download-sample-videos:
-	python scripts/download_sample_videos.py
+	$(PYTHON) scripts/download_sample_videos.py
 
 # ─── Docker targets ───────────────────────────────────────────────────────────
 
