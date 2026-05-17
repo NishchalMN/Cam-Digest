@@ -1,4 +1,4 @@
-.PHONY: install test lint format demo rtsp-server smoke-test \
+.PHONY: install test lint format demo rtsp-server smoke-test download-sample-videos \
         docker-build docker-up docker-down docker-shell docker-logs
 
 # Install in editable mode with dev dependencies
@@ -38,6 +38,10 @@ generate-test-video:
 # Usage: make smoke-test VIDEO=data/videos/my_video.mp4
 smoke-test:
 	python scripts/smoke_test.py $(if $(VIDEO),--video $(VIDEO),)
+
+# Download a small real surveillance-style sample pack from public MEVA examples
+download-sample-videos:
+	python scripts/download_sample_videos.py
 
 # ─── Docker targets ───────────────────────────────────────────────────────────
 

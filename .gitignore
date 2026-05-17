@@ -9,6 +9,7 @@ build/
 data/events.db
 data/media/
 data/videos/*.mp4
+data/videos/**/*.mp4
 
 # Models (large binaries — generated, not source)
 *.pt
