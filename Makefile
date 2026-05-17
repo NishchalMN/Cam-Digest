@@ -1,5 +1,6 @@
-.PHONY: install test lint format demo pipeline-demo rtsp-server smoke-test download-sample-videos \
-        docker-build docker-up docker-down docker-shell docker-logs
+.PHONY: install test lint format demo pipeline-demo visualize-pipeline inspect-events \
+        generate-digest rtsp-server smoke-test download-sample-videos docker-build docker-up \
+        docker-down docker-shell docker-logs
 
 # Install in editable mode with dev dependencies
 install:
@@ -27,6 +28,19 @@ demo:
 # Usage: make pipeline-demo VIDEO=data/videos/meva_samples/ex000-abandon-package.mp4
 pipeline-demo:
 	python scripts/demo_pipeline.py --reset-db $(if $(VIDEO),--video $(VIDEO),)
+
+# Save annotated detection/tracking video and keyframes for visual QA
+# Usage: make visualize-pipeline VIDEO=data/videos/meva_samples/ex000-abandon-package.mp4
+visualize-pipeline:
+	python scripts/visualize_pipeline.py $(if $(VIDEO),--video $(VIDEO),)
+
+# Inspect raw events in the demo SQLite database
+inspect-events:
+	python scripts/inspect_events.py
+
+# Generate a text daily digest from the demo SQLite database
+generate-digest:
+	python scripts/generate_digest.py
 
 # Start test RTSP server (pass VIDEO= for the video file)
 # Usage: make rtsp-server VIDEO=data/videos/test.mp4
