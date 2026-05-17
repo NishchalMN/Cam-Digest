@@ -100,10 +100,10 @@ def export_model(args: argparse.Namespace) -> Path:
         format="onnx",
         imgsz=args.input_size,
         opset=args.opset,
-        dynamic=True,       # dynamic batch dimension → input shape: [batch, 3, 640, 640]
-        simplify=True,      # runs onnx-simplifier: removes dead nodes, folds constants
-        nms=False,          # keep NMS in Python postprocessing (see docs/phase1_onnx_export.md)
-        half=False,         # FP32 for ONNX (FP16 optimization happens in TensorRT)
+        dynamic=True,  # dynamic batch dimension → input shape: [batch, 3, 640, 640]
+        simplify=True,  # runs onnx-simplifier: removes dead nodes, folds constants
+        nms=False,  # keep NMS in Python postprocessing (see docs/phase1_onnx_export.md)
+        half=False,  # FP32 for ONNX (FP16 optimization happens in TensorRT)
     )
 
     elapsed = time.perf_counter() - t0
@@ -123,13 +123,15 @@ def export_model(args: argparse.Namespace) -> Path:
 def _validate_onnx_only(onnx_path: Path, dummy_np: np.ndarray) -> None:
     """Minimal check: ONNX Runtime can load and run the model without crashing."""
     import onnxruntime as ort
+
     sess = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
     input_name = sess.get_inputs()[0].name
     outputs = sess.run(None, {input_name: dummy_np})
     out_shape = outputs[0].shape
     print(f"[validate] ONNX Runtime inference OK — output shape: {out_shape}")
-    assert len(out_shape) == 3 and out_shape[1] == 84, \
+    assert len(out_shape) == 3 and out_shape[1] == 84, (
         f"Unexpected output shape {out_shape}, expected [batch, 84, 8400]"
+    )
     print("[validate] Output shape correct: [batch, 84, anchors]")
 
 
@@ -147,13 +149,13 @@ def validate_export(onnx_path: Path, input_size: int) -> bool:
     """
     try:
         import onnxruntime as ort
-        from ultralytics import YOLO
         import torch
+        from ultralytics import YOLO
     except ImportError as e:
         print(f"[validate] Skipping: {e}")
         return True
 
-    print(f"\n[validate] Running ONNX Runtime vs PyTorch comparison...")
+    print("\n[validate] Running ONNX Runtime vs PyTorch comparison...")
 
     # Dummy input: batch=1, RGB, 640×640, values in [0, 1]
     dummy_np = np.random.rand(1, 3, input_size, input_size).astype(np.float32)
@@ -236,6 +238,7 @@ def inspect_model(onnx_path: Path) -> None:
 
     # Node type histogram — helps understand what ops are in the graph
     from collections import Counter
+
     node_counts = Counter(n.op_type for n in model.graph.node)
     print(f"\n[inspect] Op counts (top 10): {dict(node_counts.most_common(10))}")
 
@@ -244,7 +247,7 @@ def main() -> None:
     args = parse_args()
 
     print("=" * 60)
-    print(f"  YOLOv8 → ONNX Export")
+    print("  YOLOv8 → ONNX Export")
     print(f"  Model:      {args.model}")
     print(f"  Input size: {args.input_size}×{args.input_size}")
     print(f"  Opset:      {args.opset}")

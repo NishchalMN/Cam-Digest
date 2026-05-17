@@ -14,6 +14,7 @@ from __future__ import annotations
 import time
 from collections import deque
 from dataclasses import dataclass
+from datetime import datetime
 
 import numpy as np
 
@@ -26,6 +27,7 @@ class Frame:
     timestamp: float  # time.monotonic() when frame was captured
     camera_id: str
     frame_number: int
+    captured_at: datetime  # wall-clock time for event/digest timestamps
 
 
 class FrameBuffer:

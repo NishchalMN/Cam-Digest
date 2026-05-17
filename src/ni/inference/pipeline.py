@@ -139,6 +139,7 @@ class DetectionPipeline:
             camera_id=camera_id,
             frame_number=frame_obj.frame_number,
             timestamp=frame_obj.timestamp,
+            captured_at=frame_obj.captured_at,
         )
         latency_ms = (time.perf_counter() - t0) * 1000
         self._latencies.append(latency_ms)

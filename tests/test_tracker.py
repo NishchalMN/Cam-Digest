@@ -1,5 +1,7 @@
 """Tests for ByteTrack tracker and Kalman filter."""
 
+from datetime import datetime, timedelta
+
 import numpy as np
 import pytest
 
@@ -94,11 +96,12 @@ def _make_det(x1, y1, x2, y2, conf, class_id=0, class_name="person"):
     )
 
 
-def _make_result(dets, frame_num=0, camera_id="cam1"):
+def _make_result(dets, frame_num=0, camera_id="cam1", captured_at=None):
     return DetectionResult(
         camera_id=camera_id,
         frame_number=frame_num,
         timestamp=float(frame_num),
+        captured_at=captured_at or datetime(2026, 5, 17, 12, 0, 0) + timedelta(seconds=frame_num),
         detections=dets,
     )
 
@@ -202,6 +205,25 @@ class TestByteTracker:
 
         assert flushed == []
         assert len(tracker.active_tracks) == 1
+
+    def test_track_preserves_frame_timestamps(self):
+        tracker = ByteTracker(min_hits_to_confirm=2)
+        start = datetime(2026, 5, 17, 12, 0, 0)
+        for i in range(2):
+            tracker.update(
+                _make_result(
+                    [_make_det(0, 0, 50, 50, 0.9)],
+                    frame_num=i,
+                    captured_at=start + timedelta(seconds=i),
+                )
+            )
+
+        flushed = tracker.flush_active_tracks()
+
+        assert flushed[0].timestamp_history == [
+            start,
+            start + timedelta(seconds=1),
+        ]
 
     def test_iou_matrix_computation(self):
         track_boxes = [np.array([0, 0, 10, 10]), np.array([20, 20, 30, 30])]

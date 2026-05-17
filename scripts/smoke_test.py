@@ -25,14 +25,14 @@ Exit codes: 0 = pass, 1 = fail
 from __future__ import annotations
 
 import argparse
+import logging
 import sys
 import time
-import logging
 
 # Ensure src/ is on the path when run directly
 sys.path.insert(0, "src")
 
-from ni.config import AppConfig, CameraConfig, StreamConfig, LoggingConfig
+from ni.config import AppConfig, CameraConfig, LoggingConfig, StreamConfig
 from ni.ingest import StreamManager
 from ni.logging_setup import setup_logging
 
@@ -53,11 +53,13 @@ def main() -> int:
     handler.setFormatter(logging.Formatter("[smoke] %(message)s"))
     logger.addHandler(handler)
 
-    logger.info(f"=== Neighborhood Intelligence Smoke Test ===")
+    logger.info("=== Neighborhood Intelligence Smoke Test ===")
     logger.info(f"Video: {args.video}")
 
     # ── Preflight ──────────────────────────────────────────────────────────
-    import shutil, pathlib
+    import pathlib
+    import shutil
+
     if not pathlib.Path(args.video).exists():
         logger.error(f"Video file not found: {args.video}")
         logger.error("Generate one with: make generate-test-video")
@@ -77,16 +79,16 @@ def main() -> int:
     config = AppConfig(
         stream=StreamConfig(
             target_fps=args.fps,
-            hwaccel=False,          # no GPU on CI/local Mac
-            buffer_size=30,         # larger buffer to absorb any read bursts
+            hwaccel=False,  # no GPU on CI/local Mac
+            buffer_size=30,  # larger buffer to absorb any read bursts
             reconnect_delay=2.0,
             max_reconnect_attempts=2,
-            transport="tcp",        # ignored for file inputs, harmless
+            transport="tcp",  # ignored for file inputs, harmless
         ),
         cameras=[
             CameraConfig(
                 id="smoke_test",
-                url=video_path,     # local file path — ffprobe + ffmpeg handle it natively
+                url=video_path,  # local file path — ffprobe + ffmpeg handle it natively
             )
         ],
     )
@@ -132,9 +134,7 @@ def main() -> int:
     logger.info(f"Buffer stats: {buf_stats}")
 
     if n < args.min_frames:
-        logger.error(
-            f"FAILED: only received {n} frames, expected at least {args.min_frames}"
-        )
+        logger.error(f"FAILED: only received {n} frames, expected at least {args.min_frames}")
         logger.error("This suggests FFmpeg is not decoding or the reader thread is blocked.")
         return 1
 

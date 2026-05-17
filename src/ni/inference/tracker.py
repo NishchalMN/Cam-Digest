@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
+from datetime import datetime
 from enum import Enum, auto
 
 import numpy as np
@@ -47,6 +48,7 @@ class Track:
     bbox_history: list[np.ndarray] = field(default_factory=list)
     confidence_history: list[float] = field(default_factory=list)
     frame_numbers: list[int] = field(default_factory=list)
+    timestamp_history: list[datetime] = field(default_factory=list)
 
     # Kalman filter (set after creation)
     _kalman: KalmanBoxTracker | None = field(default=None, repr=False)
@@ -185,7 +187,12 @@ class ByteTracker:
             )
 
             for t_idx, d_idx in zip(matched_t, matched_d):
-                self._update_track(self._tracks[t_idx], high_dets[d_idx], frame_num)
+                self._update_track(
+                    self._tracks[t_idx],
+                    high_dets[d_idx],
+                    frame_num,
+                    detection_result.captured_at,
+                )
 
         # ── Step 4: Match remaining tracks to LOW detections ────────────
         if unmatched_tracks and low_dets:
@@ -200,14 +207,19 @@ class ByteTracker:
             )
 
             for t_idx, d_idx in zip(matched_t, matched_d):
-                self._update_track(remaining_tracks[t_idx], low_dets[d_idx], frame_num)
+                self._update_track(
+                    remaining_tracks[t_idx],
+                    low_dets[d_idx],
+                    frame_num,
+                    detection_result.captured_at,
+                )
 
             # Update unmatched_tracks to only the truly unmatched ones
             unmatched_tracks = [unmatched_tracks[i] for i in still_unmatched_t]
 
         # ── Step 5: Create new tracks for unmatched HIGH detections ─────
         for d_idx in unmatched_high:
-            self._create_track(high_dets[d_idx], frame_num)
+            self._create_track(high_dets[d_idx], frame_num, detection_result.captured_at)
 
         # ── Step 6: Handle unmatched tracks (age out lost ones) ─────────
         for t_idx in unmatched_tracks:
@@ -224,20 +236,27 @@ class ByteTracker:
 
         return self.active_tracks
 
-    def _update_track(self, track: Track, det: Detection, frame_num: int) -> None:
+    def _update_track(
+        self,
+        track: Track,
+        det: Detection,
+        frame_num: int,
+        captured_at: datetime,
+    ) -> None:
         """Update a track with a matched detection."""
         bbox = np.array(det.bbox)
         track._kalman.update(bbox)
         track.bbox_history.append(bbox)
         track.confidence_history.append(det.confidence)
         track.frame_numbers.append(frame_num)
+        track.timestamp_history.append(captured_at)
 
         if track.state == TrackState.TENTATIVE and track._kalman.hits >= self.min_hits_to_confirm:
             track.state = TrackState.CONFIRMED
         elif track.state == TrackState.LOST:
             track.state = TrackState.CONFIRMED
 
-    def _create_track(self, det: Detection, frame_num: int) -> None:
+    def _create_track(self, det: Detection, frame_num: int, captured_at: datetime) -> None:
         """Create a new track from an unmatched detection."""
         bbox = np.array(det.bbox)
         kalman = KalmanBoxTracker(bbox)
@@ -249,6 +268,7 @@ class ByteTracker:
             bbox_history=[bbox],
             confidence_history=[det.confidence],
             frame_numbers=[frame_num],
+            timestamp_history=[captured_at],
             _kalman=kalman,
         )
         self._tracks.append(track)

@@ -108,8 +108,12 @@ class EventGenerator:
             if best_frame_num in frame_cache:
                 thumbnail_path = self._save_thumbnail(frame_cache[best_frame_num], track, camera_id)
 
-        now = datetime.utcnow()
-        entered_at = now  # approximate — real system would use frame timestamps
+        if track.timestamp_history:
+            entered_at = track.timestamp_history[0]
+            exited_at = track.timestamp_history[-1]
+        else:
+            entered_at = datetime.utcnow()
+            exited_at = entered_at
 
         return Event(
             camera_id=camera_id,
@@ -119,7 +123,7 @@ class EventGenerator:
             bbox_json=bbox_json,
             thumbnail_path=str(thumbnail_path) if thumbnail_path else None,
             entered_at=entered_at,
-            exited_at=now,
+            exited_at=exited_at,
             duration_sec=duration_sec,
         )
 

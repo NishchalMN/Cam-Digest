@@ -10,6 +10,7 @@ data/*.db
 data/*.db-shm
 data/*.db-wal
 data/media/
+data/scenario_media/
 data/visualizations/
 data/videos/*.mp4
 data/videos/**/*.mp4

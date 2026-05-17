@@ -33,6 +33,7 @@ logger = logging.getLogger(__name__)
 def main():
     # Initialize logging first — before any other module logs anything
     from ni.config import load_config as _load_cfg
+
     _base_cfg = _load_cfg()
     setup_logging(_base_cfg.logging)
 
@@ -56,9 +57,7 @@ def main():
     else:
         config = load_config()
         if not config.cameras:
-            logger.error(
-                "No cameras configured. Either pass --url or edit configs/cameras.yaml"
-            )
+            logger.error("No cameras configured. Either pass --url or edit configs/cameras.yaml")
             sys.exit(1)
 
     manager = StreamManager(config)
@@ -86,8 +85,13 @@ def main():
                     age = time.monotonic() - frame.timestamp
                     text = f"{cam_id} | #{frame.frame_number} | age: {age:.2f}s"
                     cv2.putText(
-                        display, text, (10, 30),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 0), 2,
+                        display,
+                        text,
+                        (10, 30),
+                        cv2.FONT_HERSHEY_SIMPLEX,
+                        0.8,
+                        (0, 255, 0),
+                        2,
                     )
                     cv2.imshow(f"NI - {cam_id}", display)
 

@@ -1,6 +1,6 @@
 .PHONY: install test lint format demo pipeline-demo visualize-pipeline inspect-events \
-        generate-digest rtsp-server smoke-test download-sample-videos docker-build docker-up \
-        docker-down docker-shell docker-logs
+        generate-digest digest-scenario rtsp-server smoke-test download-sample-videos \
+        docker-build docker-up docker-down docker-shell docker-logs
 
 # Install in editable mode with dev dependencies
 install:
@@ -41,6 +41,10 @@ inspect-events:
 # Generate a text daily digest from the demo SQLite database
 generate-digest:
 	python scripts/generate_digest.py
+
+# Process several real clips as one synthetic day and generate a digest
+digest-scenario:
+	python scripts/run_digest_scenario.py --reset-db
 
 # Start test RTSP server (pass VIDEO= for the video file)
 # Usage: make rtsp-server VIDEO=data/videos/test.mp4

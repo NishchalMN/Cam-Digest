@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import logging
 import time
+from datetime import datetime
 
 import cv2
 import numpy as np
@@ -24,12 +25,23 @@ from ni.inference.detection import COCO_CLASSES, Detection, DetectionResult
 
 logger = logging.getLogger(__name__)
 
-# Provider priority: try these in order, use the first one available
+ProviderSpec = str | tuple[str, dict[str, str]]
+
+# Provider priority: try these in order, use the first one available.
+# CoreML uses MLProgram because modern Apple Silicon support is better than
+# the older NeuralNetwork format, especially for models with dynamic shapes.
 _PROVIDER_PRIORITY = [
     "TensorrtExecutionProvider",
     "CUDAExecutionProvider",
     "OpenVINOExecutionProvider",
-    "CoreMLExecutionProvider",
+    (
+        "CoreMLExecutionProvider",
+        {
+            "ModelFormat": "MLProgram",
+            "MLComputeUnits": "ALL",
+            "RequireStaticInputShapes": "0",
+        },
+    ),
     "CPUExecutionProvider",
 ]
 
@@ -49,7 +61,7 @@ class InferenceEngine:
         conf_threshold: float = 0.25,
         iou_threshold: float = 0.45,
         input_size: int = 640,
-        providers: list[str] | None = None,
+        providers: list[ProviderSpec] | None = None,
         allowed_classes: set[str] | list[str] | tuple[str, ...] | None = None,
     ):
         self.conf_threshold = conf_threshold
@@ -72,20 +84,23 @@ class InferenceEngine:
         self.input_name = self.session.get_inputs()[0].name
         self._warmup()
 
-    def _select_providers(self) -> list[str]:
+    def _select_providers(self) -> list[ProviderSpec]:
         """Select the best available execution provider."""
         available = set(ort.get_available_providers())
         selected = []
-        for p in _PROVIDER_PRIORITY:
-            if p in available:
-                selected.append(p)
+        for provider in _PROVIDER_PRIORITY:
+            provider_name = provider[0] if isinstance(provider, tuple) else provider
+            if provider_name in available:
+                selected.append(provider)
 
         if not selected:
             selected = ["CPUExecutionProvider"]
 
         return selected
 
-    def _create_session(self, model_path: str, providers: list[str]) -> ort.InferenceSession:
+    def _create_session(
+        self, model_path: str, providers: list[ProviderSpec]
+    ) -> ort.InferenceSession:
         """
         Create an ONNX Runtime session with provider fallback.
 
@@ -125,6 +140,7 @@ class InferenceEngine:
         camera_ids: list[str] | None = None,
         frame_numbers: list[int] | None = None,
         timestamps: list[float] | None = None,
+        captured_ats: list[datetime] | None = None,
     ) -> list[DetectionResult]:
         """
         Run detection on a batch of frames.
@@ -145,6 +161,7 @@ class InferenceEngine:
         camera_ids = camera_ids or ["unknown"] * n
         frame_numbers = frame_numbers or list(range(n))
         timestamps = timestamps or [time.monotonic()] * n
+        captured_ats = captured_ats or [datetime.utcnow()] * n
 
         # Preprocess: resize + normalize + NCHW + batch
         batch, ratios, pads = self._preprocess(frames)
@@ -162,6 +179,7 @@ class InferenceEngine:
                     camera_id=camera_ids[i],
                     frame_number=frame_numbers[i],
                     timestamp=timestamps[i],
+                    captured_at=captured_ats[i],
                     detections=detections,
                     frame_data=frames[i],
                 )
@@ -175,9 +193,16 @@ class InferenceEngine:
         camera_id: str = "unknown",
         frame_number: int = 0,
         timestamp: float = 0.0,
+        captured_at: datetime | None = None,
     ) -> DetectionResult:
         """Convenience: detect on a single frame."""
-        results = self.detect([frame], [camera_id], [frame_number], [timestamp])
+        results = self.detect(
+            [frame],
+            [camera_id],
+            [frame_number],
+            [timestamp],
+            [captured_at or datetime.utcnow()],
+        )
         return results[0]
 
     def _preprocess(

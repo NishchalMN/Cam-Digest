@@ -7,6 +7,7 @@ Data flows: InferenceEngine → Detection → Tracker → EventGenerator
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime
 
 import numpy as np
 
@@ -47,6 +48,7 @@ class DetectionResult:
     camera_id: str
     frame_number: int
     timestamp: float
+    captured_at: datetime = field(default_factory=datetime.utcnow)
     detections: list[Detection] = field(default_factory=list)
     frame_data: np.ndarray | None = None  # original frame, kept for thumbnail extraction
 

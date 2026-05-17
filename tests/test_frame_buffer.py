@@ -1,6 +1,7 @@
 """Tests for the FrameBuffer ring buffer."""
 
 import time
+from datetime import datetime
 
 import numpy as np
 
@@ -14,6 +15,7 @@ def _make_frame(camera_id: str = "test", frame_number: int = 0) -> Frame:
         timestamp=time.monotonic(),
         camera_id=camera_id,
         frame_number=frame_number,
+        captured_at=datetime.utcnow(),
     )
 
 

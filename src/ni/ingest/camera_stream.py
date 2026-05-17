@@ -19,6 +19,7 @@ import shutil
 import subprocess
 import threading
 import time
+from datetime import datetime
 from enum import Enum, auto
 
 import numpy as np
@@ -250,6 +251,7 @@ class CameraStream:
                 timestamp=time.monotonic(),
                 camera_id=self.camera.id,
                 frame_number=frame_number,
+                captured_at=datetime.utcnow(),
             )
             self.buffer.put(frame)
             frame_number += 1
