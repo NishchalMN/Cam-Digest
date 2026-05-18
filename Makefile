@@ -1,5 +1,6 @@
 .PHONY: install test lint format demo pipeline-demo visualize-pipeline inspect-events \
         generate-digest digest-scenario digest-html-demo evaluate-digest ni-doctor \
+        virat-scenario virat-html-demo evaluate-virat \
         rtsp-server smoke-test download-sample-videos \
         docker-build docker-up docker-down docker-shell docker-logs
 
@@ -58,6 +59,23 @@ digest-html-demo:
 # Evaluate the scenario digest against the manifest
 evaluate-digest:
 	$(PYTHON) scripts/evaluate_digest.py --manifest configs/demo_scenario.yaml --db data/scenario_events.db
+
+# Process the local VIRAT static-camera clip as the stronger digest evaluation.
+virat-scenario:
+	$(PYTHON) scripts/run_digest_scenario.py --manifest configs/virat_s_000002_eval.yaml \
+	  --db data/virat_eval_events.db --media-dir data/virat_eval_media \
+	  --report data/virat_eval_report.json --date 2026-05-17 \
+	  --sample-fps 1 --max-seconds 303 --reset-db
+
+# Render the VIRAT evaluation digest as static HTML.
+virat-html-demo:
+	$(PYTHON) scripts/render_digest_html.py --db data/virat_eval_events.db \
+	  --out data/digests/virat_s_000002.html --date 2026-05-17 --enrich none
+
+# Evaluate the VIRAT digest against the scenario manifest.
+evaluate-virat:
+	$(PYTHON) scripts/evaluate_digest.py --manifest configs/virat_s_000002_eval.yaml \
+	  --db data/virat_eval_events.db --date 2026-05-17 --report data/virat_eval_report.json
 
 # Print hardware capability and runtime recommendation
 ni-doctor:

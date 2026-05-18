@@ -11,9 +11,11 @@ data/*.db-shm
 data/*.db-wal
 data/media/
 data/scenario_media/
+data/*_media/
 data/visualizations/
 data/digests/
 data/*_report.json
+data/test/*.mp4
 data/videos/*.mp4
 data/videos/**/*.mp4
 

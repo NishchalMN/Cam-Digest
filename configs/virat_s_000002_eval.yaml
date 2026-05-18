@@ -1,0 +1,30 @@
+# VIRAT single-camera evaluation scenario.
+#
+# Source video:
+#   data/test/VIRAT_S_000002.mp4
+#
+# This clip is a static 1080p surveillance view with pedestrians, standing
+# people, and a vehicle entering/leaving the parking area. It is better suited
+# for digest correctness checks than the short MEVA smoke-test clips because it
+# keeps one camera viewpoint over several minutes.
+
+cameras:
+  virat_parking_lot:
+    zones:
+      lot_entry:
+        points: [[0.62, 0.0], [1.0, 0.0], [1.0, 0.34], [0.66, 0.32]]
+      parking_area:
+        points: [[0.12, 0.03], [0.86, 0.03], [0.82, 0.58], [0.10, 0.58]]
+      walkway:
+        points: [[0.0, 0.40], [0.64, 0.48], [0.56, 1.0], [0.0, 1.0]]
+
+clips:
+  - label: virat_people_vehicle_static
+    path: data/test/VIRAT_S_000002.mp4
+    camera_id: virat_parking_lot
+    offset_min: 540
+
+expected:
+  min_digest_items: 2
+  min_evidence_items: 2
+  required_categories: ["person_activity", "vehicle"]
