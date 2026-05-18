@@ -1,12 +1,12 @@
 # Neighborhood Intelligence
 
-A locally-deployed AI system that turns home CCTV cameras into a behavioral understanding platform. Processes RTSP streams on your existing hardware — no cloud, no subscription, no proprietary ecosystem.
+A locally-deployed AI system that turns home CCTV cameras into a behavioral understanding platform. Processes RTSP streams on your existing hardware - no cloud, no subscription, no proprietary ecosystem.
 
 ## What It Does
 
-**Layer 1 — Daily Digest:** Collapses hundreds of motion events into a concise daily summary: deliveries, visitors, unusual vehicles, animals. Routine events (your own car, mailbox open/close) are filtered out.
+**Layer 1: Daily Digest:** Collapses hundreds of motion events into a concise daily summary: deliveries, visitors, unusual vehicles, animals. Routine events (your own car, mailbox open/close) are filtered out.
 
-**Layer 2 — Behavioral Anomaly Detection:** Learns what "normal" looks like for each camera over 2–3 weeks, then flags deviations — a person lingering for 3 minutes at 1 AM, an unfamiliar vehicle parked for 4 hours, a package on the porch uncollected for 8 hours.
+**Layer 2: Behavioral Anomaly Detection:** Learns what "normal" looks like for each camera over 2–3 weeks, then flags deviations, like a person lingering for 3 minutes at 1 AM, an unfamiliar vehicle parked for 4 hours, a package on the porch uncollected for 8 hours.
 
 ## Architecture
 
@@ -104,7 +104,7 @@ python scripts/demo_ingest.py --url rtsp://localhost:8554/test --no-hwaccel
 
 ```
 src/ni/
-├── config.py           # Pydantic settings — YAML + env var config
+├── config.py           # Pydantic settings, YAML + env var config
 ├── logging_setup.py    # Centralized logging (rotating file handler)
 ├── ingest/             # Camera stream ingestion (FFmpeg subprocess)
 │   ├── camera_stream.py
@@ -131,15 +131,15 @@ docker/
 
 ## Roadmap
 
-- [x] Phase 0 — Stream ingestion (FFmpeg, ring buffer, multi-camera)
-- [x] Phase 0 — Centralized logging, Docker Compose
-- [ ] Phase 1 — Detection (YOLOv8) + tracking (ByteTrack) + event store
-- [ ] Phase 2 — Action classification (X3D), event enrichment
-- [ ] Phase 3 — Daily digest, notifications, web dashboard
-- [ ] Phase 4 — Normalcy baseline + anomaly detection
-- [ ] Phase 5 — Frigate NVR integration (optional)
-- [ ] Phase 6 — Universal deployment, one-command installer
-- [ ] Phase 7 — Evaluation, benchmarks, demo
+- [x] Phase 0: Stream ingestion (FFmpeg, ring buffer, multi-camera)
+- [x] Phase 1: Centralized logging, Docker Compose
+- [x] Phase 2: Detection (YOLOv8) + tracking (ByteTrack) + event store
+- [x] Phase 3: Action classification (X3D), event enrichment
+- [x] Phase 4: Daily digest, notifications, web dashboard
+- [ ] Phase 5: Normalcy baseline + anomaly detection
+- [ ] Phase 6: Frigate NVR integration (optional)
+- [ ] Phase 7: Universal deployment, one-command installer
+- [ ] Phase 8: Evaluation, benchmarks, demo
 
 ## Development
 
