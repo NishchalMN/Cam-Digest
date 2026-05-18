@@ -44,7 +44,9 @@ def test_event_generator_uses_track_timestamps(tmp_path):
     assert events[0].exited_at == start + timedelta(seconds=3)
     assert events[0].duration_sec == 3.0
     assert events[0].action_label == "person_activity"
+    assert events[0].action_confidence is not None
     assert "appeared" in events[0].behavior_json
+    assert "score" in events[0].quality_json
 
 
 def test_event_generator_saves_start_middle_end_evidence(tmp_path):

@@ -142,6 +142,7 @@ def _process_clip(
 
     source_frame_idx = 0
     processed = 0
+    events_created = 0
     while processed < max_processed:
         ok, frame = cap.read()
         if not ok:
@@ -161,6 +162,15 @@ def _process_clip(
         )
         tracker.update(result)
         frame_cache[processed] = frame
+        deleted = tracker.pop_deleted_tracks()
+        if deleted:
+            events = event_generator.process_deleted_tracks(
+                deleted,
+                clip.camera_id,
+                frame_cache=frame_cache,
+                fps=sample_fps,
+            )
+            events_created += len(events)
 
         processed += 1
         source_frame_idx += 1
@@ -173,13 +183,14 @@ def _process_clip(
         frame_cache=frame_cache,
         fps=sample_fps,
     )
+    events_created += len(events)
     logger.info(
         "Created %d event(s) from %s after %d sampled frame(s)",
-        len(events),
+        events_created,
         clip.label,
         processed,
     )
-    return len(events)
+    return events_created
 
 
 def main() -> int:

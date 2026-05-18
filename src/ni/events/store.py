@@ -25,7 +25,7 @@ from ni.events.models import Event
 
 logger = logging.getLogger(__name__)
 
-_SCHEMA_VERSION = 2
+_SCHEMA_VERSION = 3
 
 _CREATE_TABLE = """
 CREATE TABLE IF NOT EXISTS events (
@@ -39,6 +39,7 @@ CREATE TABLE IF NOT EXISTS events (
     clip_path       TEXT,
     evidence_json   TEXT DEFAULT '{}',
     behavior_json   TEXT DEFAULT '{}',
+    quality_json    TEXT DEFAULT '{}',
     entered_at      TIMESTAMP NOT NULL,
     exited_at       TIMESTAMP,
     duration_sec    REAL DEFAULT 0.0,
@@ -95,12 +96,14 @@ class EventStore:
 
     @staticmethod
     def _ensure_columns(conn: sqlite3.Connection) -> None:
-        """Add v2 columns to existing SQLite databases without destructive migration."""
+        """Add new columns to existing SQLite databases without destructive migration."""
         existing = {row["name"] for row in conn.execute("PRAGMA table_info(events)").fetchall()}
         if "evidence_json" not in existing:
             conn.execute("ALTER TABLE events ADD COLUMN evidence_json TEXT DEFAULT '{}'")
         if "behavior_json" not in existing:
             conn.execute("ALTER TABLE events ADD COLUMN behavior_json TEXT DEFAULT '{}'")
+        if "quality_json" not in existing:
+            conn.execute("ALTER TABLE events ADD COLUMN quality_json TEXT DEFAULT '{}'")
 
     @contextmanager
     def _connect(self):
@@ -121,10 +124,10 @@ class EventStore:
             cur = conn.execute(
                 """INSERT INTO events
                    (camera_id, track_id, class_name, confidence, bbox_json,
-                    thumbnail_path, clip_path, evidence_json, behavior_json,
+                    thumbnail_path, clip_path, evidence_json, behavior_json, quality_json,
                     entered_at, exited_at, duration_sec,
                     action_label, action_confidence)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     event.camera_id,
                     event.track_id,
@@ -135,6 +138,7 @@ class EventStore:
                     event.clip_path,
                     event.evidence_json,
                     event.behavior_json,
+                    event.quality_json,
                     event.entered_at,
                     event.exited_at,
                     event.duration_sec,
@@ -227,6 +231,7 @@ class EventStore:
             clip_path=row["clip_path"],
             evidence_json=row["evidence_json"],
             behavior_json=row["behavior_json"],
+            quality_json=row["quality_json"],
             entered_at=row["entered_at"],
             exited_at=row["exited_at"],
             duration_sec=row["duration_sec"],

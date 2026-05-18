@@ -126,6 +126,7 @@ class TestEventStore:
             thumbnail_path="/tmp/thumb.jpg",
             evidence_json='{"start": "/tmp/start.jpg"}',
             behavior_json='{"facts": [{"type": "appeared"}]}',
+            quality_json='{"score": 0.8, "level": "high"}',
             entered_at=now,
             exited_at=now,
             duration_sec=12.5,
@@ -146,6 +147,7 @@ class TestEventStore:
         assert e.thumbnail_path == "/tmp/thumb.jpg"
         assert e.evidence_json == '{"start": "/tmp/start.jpg"}'
         assert e.behavior_json == '{"facts": [{"type": "appeared"}]}'
+        assert e.quality_json == '{"score": 0.8, "level": "high"}'
         assert e.duration_sec == pytest.approx(12.5)
         assert e.action_label == "parked"
         assert e.action_confidence == pytest.approx(0.7)

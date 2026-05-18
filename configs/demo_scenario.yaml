@@ -41,4 +41,4 @@ clips:
 expected:
   min_digest_items: 3
   min_evidence_items: 3
-  required_categories: ["pass_through", "vehicle"]
+  required_categories: ["person_activity", "vehicle"]

@@ -19,9 +19,15 @@ class DigestItem:
     ended_at: datetime
     event_count: int
     event_ids: list[int] = field(default_factory=list)
+    track_ids: list[int] = field(default_factory=list)
+    representative_track_id: int | None = None
     thumbnail_path: str | None = None
     evidence_paths: dict[str, str] = field(default_factory=dict)
+    evidence_mode: str = "single_track_triptych"
     behavior_facts: list[str] = field(default_factory=list)
+    quality_score: float = 0.0
+    quality_level: str = "unknown"
+    warnings: list[str] = field(default_factory=list)
     why_included: str = ""
     enrichment_note: str | None = None
 

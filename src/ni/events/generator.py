@@ -21,7 +21,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from ni.behavior import Zone, analyze_track_behavior
+from ni.behavior import Zone, analyze_track_behavior, score_track_quality
 from ni.events.models import Event
 from ni.events.store import EventStore
 from ni.inference.tracker import Track
@@ -115,6 +115,7 @@ class EventGenerator:
             fps=fps,
             linger_threshold_sec=self.linger_threshold_sec,
         )
+        quality = score_track_quality(track, fps=fps)
         duration_sec = behavior.duration_sec
 
         # Evidence images
@@ -150,10 +151,12 @@ class EventGenerator:
             thumbnail_path=str(thumbnail_path) if thumbnail_path else None,
             evidence_json=json.dumps(evidence_paths),
             behavior_json=json.dumps(behavior.to_dict()),
+            quality_json=json.dumps(quality.to_dict()),
             entered_at=entered_at,
             exited_at=exited_at,
             duration_sec=duration_sec,
             action_label=behavior.primary_label,
+            action_confidence=quality.score,
         )
 
     @staticmethod

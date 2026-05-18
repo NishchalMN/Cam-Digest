@@ -109,6 +109,10 @@ def render_html_digest(digest: DailyDigest, output_path: str | Path | None = Non
       font-size: 12px;
       margin-left: 6px;
     }}
+    .warning {{
+      border-color: #e2c16b;
+      color: #8a5d00;
+    }}
   </style>
 </head>
 <body>
@@ -141,17 +145,19 @@ def _render_item(item: DigestItem, out_dir: Path) -> str:
         _render_evidence(label, path, out_dir) for label, path in item.evidence_paths.items()
     )
     facts = " ".join(f"<span class='tag'>{html.escape(f)}</span>" for f in item.behavior_facts)
+    warnings = " ".join(f"<span class='tag warning'>{html.escape(w)}</span>" for w in item.warnings)
     enrichment = (
         f"<p class='why'>{html.escape(item.enrichment_note)}</p>" if item.enrichment_note else ""
     )
     return f"""<article>
-  <h2>{html.escape(item.title)} {facts}</h2>
+  <h2>{html.escape(item.title)} {facts} {warnings}</h2>
   <p class="summary">{html.escape(item.summary)}</p>
   <div class="item-meta">
     {html.escape(item.started_at.strftime("%I:%M %p").lstrip("0"))} -
     {html.escape(item.ended_at.strftime("%I:%M %p").lstrip("0"))} ·
     camera={html.escape(item.camera_id)} · category={html.escape(item.category)} ·
-    raw_events={item.event_count}
+    raw_events={item.event_count} · evidence={html.escape(item.evidence_mode)} ·
+    quality={html.escape(item.quality_level)} ({item.quality_score:.2f})
   </div>
   <p class="why">{html.escape(item.why_included)}</p>
   {enrichment}

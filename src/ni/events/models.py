@@ -28,6 +28,7 @@ class Event(BaseModel):
     clip_path: str | None = None
     evidence_json: str = "{}"  # start/middle/end evidence image paths as JSON
     behavior_json: str = "{}"  # deterministic temporal facts as JSON
+    quality_json: str = "{}"  # track quality score/reasons as JSON
     entered_at: datetime
     exited_at: datetime | None = None
     duration_sec: float = 0.0

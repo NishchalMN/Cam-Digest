@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 from datetime import datetime
 from pathlib import Path
 
@@ -32,6 +33,11 @@ def main() -> int:
     required_categories = set(expected.get("required_categories", []))
     categories = {item.category for item in digest.items}
     evidence_items = sum(1 for item in digest.items if _evidence_exists(item.evidence_paths))
+    mixed_triptychs = [item.title for item in digest.items if _has_mixed_triptych(item)]
+    unsupported_claims = [
+        item.title for item in digest.items if _has_unsupported_temporal_claim(item)
+    ]
+    multi_track_items = sum(1 for item in digest.items if item.evidence_mode == "multi_track_grid")
 
     metrics = {
         "digest_items": digest.item_count,
@@ -44,6 +50,11 @@ def main() -> int:
         "missing_required_categories": sorted(required_categories - categories),
         "evidence_items": evidence_items,
         "expected_min_evidence_items": min_evidence,
+        "mixed_triptych_count": len(mixed_triptychs),
+        "mixed_triptych_items": mixed_triptychs,
+        "unsupported_temporal_claim_count": len(unsupported_claims),
+        "unsupported_temporal_claim_items": unsupported_claims,
+        "multi_track_items": multi_track_items,
         "runtime_per_clip_sec": _runtime_by_clip(args.report),
     }
 
@@ -51,6 +62,8 @@ def main() -> int:
         digest.item_count >= min_items
         and evidence_items >= min_evidence
         and not metrics["missing_required_categories"]
+        and not mixed_triptychs
+        and not unsupported_claims
     )
 
     print(json.dumps(metrics, indent=2, sort_keys=True))
@@ -60,6 +73,28 @@ def main() -> int:
 
 def _evidence_exists(paths: dict[str, str]) -> bool:
     return bool(paths) and all(Path(path).exists() for path in paths.values())
+
+
+def _has_mixed_triptych(item) -> bool:
+    if item.evidence_mode != "single_track_triptych":
+        return False
+    if not {"start", "middle", "end"}.issubset(item.evidence_paths):
+        return False
+    track_ids = {_track_id_from_path(path) for path in item.evidence_paths.values()}
+    track_ids.discard(None)
+    return len(track_ids) > 1
+
+
+def _has_unsupported_temporal_claim(item) -> bool:
+    temporal_category = item.category in {"pass_through", "lingering"}
+    if not temporal_category:
+        return False
+    return item.evidence_mode != "single_track_triptych" or item.quality_level == "low"
+
+
+def _track_id_from_path(path: str) -> int | None:
+    match = re.search(r"track_(\d+)_", path)
+    return int(match.group(1)) if match else None
 
 
 def _runtime_by_clip(report_path: str) -> dict[str, float]:

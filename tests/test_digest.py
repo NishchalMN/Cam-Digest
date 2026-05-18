@@ -25,6 +25,7 @@ def _event(
     thumbnail_path: str | None = None,
     evidence_json: str = "{}",
     behavior_json: str = "{}",
+    quality_json: str = "{}",
     action_label: str | None = None,
 ):
     return Event(
@@ -35,6 +36,7 @@ def _event(
         thumbnail_path=thumbnail_path,
         evidence_json=evidence_json,
         behavior_json=behavior_json,
+        quality_json=quality_json,
         action_label=action_label,
         entered_at=entered_at,
         exited_at=entered_at + timedelta(seconds=duration_sec),
@@ -54,7 +56,9 @@ def test_digest_clusters_nearby_same_camera_same_class(store):
     assert digest.item_count == 1
     assert digest.items[0].event_count == 3
     assert digest.items[0].category == "person_activity"
-    assert digest.items[0].title == "Person activity at front door around 10:00 AM"
+    assert digest.items[0].title == "Multiple person tracks at front door around 10:00 AM"
+    assert digest.items[0].evidence_mode == "multi_track_grid"
+    assert "multi_track_cluster" in digest.items[0].warnings
 
 
 def test_digest_splits_events_past_cluster_window(store):
@@ -106,6 +110,7 @@ def test_digest_collects_behavior_facts_and_evidence(store, tmp_path):
                 {"start": str(start_img), "middle": str(middle_img), "end": str(end_img)}
             ),
             behavior_json=json.dumps({"facts": [{"type": "vehicle_activity"}]}),
+            quality_json=json.dumps({"score": 0.9, "level": "high"}),
             action_label="vehicle_activity",
         )
     )
@@ -119,8 +124,40 @@ def test_digest_collects_behavior_facts_and_evidence(store, tmp_path):
         "middle": str(middle_img),
         "end": str(end_img),
     }
+    assert item.evidence_mode == "single_track_triptych"
+    assert item.representative_track_id == 1
+    assert item.quality_level == "high"
     assert "vehicle_activity" in item.behavior_facts
     assert item.why_included
+
+
+def test_digest_does_not_mix_start_middle_end_across_tracks(store, tmp_path):
+    start = datetime(2026, 5, 17, 10, 0, 0)
+    images = []
+    for idx in range(3):
+        path = tmp_path / f"track_{idx}.jpg"
+        path.write_bytes(b"image")
+        images.append(path)
+
+    for idx, path in enumerate(images, start=1):
+        store.insert(
+            _event(
+                start + timedelta(seconds=idx),
+                track_id=idx,
+                class_name="person",
+                thumbnail_path=str(path),
+                evidence_json=json.dumps(
+                    {"start": str(path), "middle": str(path), "end": str(path)}
+                ),
+                quality_json=json.dumps({"score": 0.8, "level": "high"}),
+            )
+        )
+
+    item = DailyDigestGenerator(store).generate(start.date()).items[0]
+
+    assert item.evidence_mode == "multi_track_grid"
+    assert set(item.evidence_paths) == {"track 1", "track 2", "track 3"}
+    assert "continuous sequence" in item.summary
 
 
 def test_render_text_digest_empty(store):

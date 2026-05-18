@@ -77,15 +77,48 @@ class DailyDigestGenerator:
         first = cluster[0]
         started_at = min(e.entered_at for e in cluster)
         ended_at = max(self._event_end(e) for e in cluster)
-        total_duration = sum(e.duration_sec for e in cluster)
-        representative = max(cluster, key=lambda e: e.confidence)
+        activity_window_sec = max(0.0, (ended_at - started_at).total_seconds())
+        track_ids = sorted({e.track_id for e in cluster})
+        is_multi_track = len(track_ids) > 1
+        representative = max(cluster, key=self._representative_score)
         behavior_facts = self._collect_behavior_facts(cluster)
-        evidence_paths = self._collect_evidence_paths(cluster, representative)
-        category = self._categorize(first.class_name, total_duration, behavior_facts)
+        evidence_paths = self._collect_evidence_paths(cluster, representative, is_multi_track)
+        evidence_mode = "multi_track_grid" if is_multi_track else "single_track_triptych"
+        representative_quality = _json_dict(representative.quality_json)
+        quality_score = float(representative_quality.get("score", 0.0))
+        quality_level = str(representative_quality.get("level", "unknown"))
+        warnings = self._make_warnings(is_multi_track, quality_level)
+        category = self._categorize(
+            first.class_name,
+            representative.duration_sec,
+            behavior_facts,
+            is_multi_track,
+            quality_level,
+        )
 
-        title = self._make_title(first.class_name, first.camera_id, started_at, category)
-        summary = self._make_summary(cluster, total_duration, category, behavior_facts)
-        why_included = self._make_why_included(cluster, total_duration, category, behavior_facts)
+        title = self._make_title(
+            first.class_name,
+            first.camera_id,
+            started_at,
+            category,
+            is_multi_track,
+        )
+        summary = self._make_summary(
+            cluster,
+            representative.duration_sec,
+            activity_window_sec,
+            category,
+            behavior_facts,
+            is_multi_track,
+        )
+        why_included = self._make_why_included(
+            cluster,
+            representative.duration_sec,
+            activity_window_sec,
+            category,
+            behavior_facts,
+            is_multi_track,
+        )
 
         return DigestItem(
             title=title,
@@ -97,22 +130,36 @@ class DailyDigestGenerator:
             ended_at=ended_at,
             event_count=len(cluster),
             event_ids=[e.id for e in cluster if e.id is not None],
+            track_ids=track_ids,
+            representative_track_id=representative.track_id,
             thumbnail_path=representative.thumbnail_path,
             evidence_paths=evidence_paths,
+            evidence_mode=evidence_mode,
             behavior_facts=behavior_facts,
+            quality_score=quality_score,
+            quality_level=quality_level,
+            warnings=warnings,
             why_included=why_included,
         )
 
     def _categorize(
         self,
         class_name: str,
-        total_duration_sec: float,
+        representative_duration_sec: float,
         behavior_facts: list[str] | None = None,
+        is_multi_track: bool = False,
+        quality_level: str = "unknown",
     ) -> str:
         behavior_facts = behavior_facts or []
-        if total_duration_sec >= self.linger_threshold_sec or "lingered" in behavior_facts:
+        if is_multi_track:
+            if class_name in {"car", "truck", "bus", "motorcycle", "bicycle"}:
+                return "vehicle"
+            if class_name == "person":
+                return "person_activity"
+            return "multi_track_activity"
+        if representative_duration_sec >= self.linger_threshold_sec or "lingered" in behavior_facts:
             return "lingering"
-        if "pass_through" in behavior_facts:
+        if "pass_through" in behavior_facts and quality_level != "low":
             return "pass_through"
         if class_name in {"car", "truck", "bus", "motorcycle", "bicycle"}:
             return "vehicle"
@@ -134,9 +181,16 @@ class DailyDigestGenerator:
         camera_id: str,
         started_at: datetime,
         category: str,
+        is_multi_track: bool = False,
     ) -> str:
         readable_camera = camera_id.replace("_", " ")
         time_text = started_at.strftime("%I:%M %p").lstrip("0")
+        if is_multi_track and category == "vehicle":
+            return f"Multiple vehicle tracks in {readable_camera} around {time_text}"
+        if is_multi_track and category == "person_activity":
+            return f"Multiple person tracks at {readable_camera} around {time_text}"
+        if is_multi_track:
+            return f"Multiple {class_name} tracks at {readable_camera} around {time_text}"
         if category == "lingering":
             return f"Long {class_name} activity at {readable_camera} around {time_text}"
         if category == "vehicle":
@@ -154,13 +208,22 @@ class DailyDigestGenerator:
     @staticmethod
     def _make_summary(
         cluster: list[Event],
-        total_duration_sec: float,
+        representative_duration_sec: float,
+        activity_window_sec: float,
         category: str,
         behavior_facts: list[str],
+        is_multi_track: bool,
     ) -> str:
         first = cluster[0]
         time_text = first.entered_at.strftime("%I:%M %p").lstrip("0")
-        duration_text = f"{total_duration_sec:.0f}s"
+        duration_text = f"{representative_duration_sec:.0f}s"
+        window_text = f"{activity_window_sec:.0f}s"
+        if is_multi_track:
+            return (
+                f"{len(cluster)} {first.class_name} tracks were detected in the same "
+                f"activity window around {time_text}, spanning about {window_text}. "
+                "Evidence is shown per track, not as one continuous sequence."
+            )
         if category == "lingering":
             return (
                 f"{first.class_name.title()} activity lasted about "
@@ -183,12 +246,22 @@ class DailyDigestGenerator:
     @staticmethod
     def _make_why_included(
         cluster: list[Event],
-        total_duration_sec: float,
+        representative_duration_sec: float,
+        activity_window_sec: float,
         category: str,
         behavior_facts: list[str],
+        is_multi_track: bool,
     ) -> str:
+        if is_multi_track:
+            return (
+                f"Included because {len(cluster)} related tracks occurred close together; "
+                "direction and start-to-end continuity are not claimed."
+            )
         if category == "lingering":
-            return f"Included because tracked activity lasted about {total_duration_sec:.0f}s."
+            return (
+                "Included because tracked activity lasted about "
+                f"{representative_duration_sec:.0f}s."
+            )
         if "pass_through" in behavior_facts:
             return "Included because the track crossed configured camera zones."
         if len(cluster) > 1:
@@ -209,16 +282,41 @@ class DailyDigestGenerator:
         return facts
 
     @staticmethod
-    def _collect_evidence_paths(cluster: list[Event], representative: Event) -> dict[str, str]:
-        first = cluster[0]
-        last = cluster[-1]
+    def _collect_evidence_paths(
+        cluster: list[Event],
+        representative: Event,
+        is_multi_track: bool,
+    ) -> dict[str, str]:
+        if is_multi_track:
+            ranked = sorted(cluster, key=DailyDigestGenerator._representative_score, reverse=True)
+            evidence = {}
+            for event in ranked[:3]:
+                path = _json_dict(event.evidence_json).get("middle") or event.thumbnail_path
+                if path:
+                    evidence[f"track {event.track_id}"] = path
+            return evidence
+
+        event_evidence = _json_dict(representative.evidence_json)
         evidence = {
-            "start": _json_dict(first.evidence_json).get("start") or first.thumbnail_path,
-            "middle": _json_dict(representative.evidence_json).get("middle")
-            or representative.thumbnail_path,
-            "end": _json_dict(last.evidence_json).get("end") or last.thumbnail_path,
+            "start": event_evidence.get("start") or representative.thumbnail_path,
+            "middle": event_evidence.get("middle") or representative.thumbnail_path,
+            "end": event_evidence.get("end") or representative.thumbnail_path,
         }
         return {k: v for k, v in evidence.items() if v}
+
+    @staticmethod
+    def _representative_score(event: Event) -> float:
+        quality = _json_dict(event.quality_json)
+        return float(quality.get("score", 0.0)) + event.confidence
+
+    @staticmethod
+    def _make_warnings(is_multi_track: bool, quality_level: str) -> list[str]:
+        warnings = []
+        if is_multi_track:
+            warnings.append("multi_track_cluster")
+        if quality_level == "low":
+            warnings.append("low_track_quality")
+        return warnings
 
 
 def _json_dict(raw: str | None) -> dict:
